@@ -17,12 +17,16 @@ export interface BranchScope {
   branches: Branch[]
 }
 
+export type AccountStatus = 'Active' | 'Frozen' | 'On Hold'
+
 export interface Party {
   party_type: PartyType
   name: string
   title: string
   image: string | null
   disabled: boolean
+  status: AccountStatus
+  hold_until: string | null
   all_branches?: boolean
   can_manage_team?: boolean
 }
@@ -148,7 +152,7 @@ export const usePortalStore = defineStore('portal', () => {
           remembered && keys.includes(remembered)
             ? remembered
             : data.parties.length
-              ? partyKey(data.parties[0]!)
+              ? partyKey(data.parties.find((p) => !p.disabled) ?? data.parties[0]!)
               : null
       }
       for (const party of data.parties) {
@@ -175,7 +179,9 @@ export const usePortalStore = defineStore('portal', () => {
   const branchList = computed(() => {
     const party = activeParty.value
     const email = user.value?.name
-    return party?.party_type === 'Customer' && email ? branchesResource(email, party.name) : null
+    return party?.party_type === 'Customer' && !party.disabled && email
+      ? branchesResource(email, party.name)
+      : null
   })
 
   const activeBranches = computed<Branch[]>(

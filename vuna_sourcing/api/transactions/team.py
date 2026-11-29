@@ -7,7 +7,7 @@ from frappe.permissions import AUTOMATIC_ROLES
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr, escape_html, validate_email_address
 
-from vuna_sourcing.api.permission import PORTAL_ROLES, PORTAL_USER_ROLE
+from vuna_sourcing.api.permission import PORTAL_ROLES, PORTAL_URL, PORTAL_USER_ROLE
 from vuna_sourcing.api.portal import PARTY_ROLE, check_party_access
 from vuna_sourcing.api.response import ApiResponse
 from vuna_sourcing.api.transactions.branches import (
@@ -78,9 +78,6 @@ def locked_customer(customer: str | None):
 	doc = frappe.get_doc(CUSTOMER, managed_customer(customer), for_update=True)
 	if not any(row.user == frappe.session.user and row.get(ACCOUNT_ADMIN_FIELD) for row in doc.portal_users):
 		deny_non_admin(doc.name)
-
-	if doc.disabled:
-		frappe.throw(_("{0} is disabled, so its team cannot be changed.").format(doc.name))
 
 	return doc
 
@@ -248,6 +245,7 @@ def invite_team_member(
 			"enabled": 1,
 			"user_type": WEBSITE_USER,
 			"send_welcome_email": 1,
+			"redirect_url": PORTAL_URL,
 			"roles": [{"role": PORTAL_USER_ROLE}, {"role": PARTY_ROLE[CUSTOMER]}],
 		}
 	)
@@ -310,6 +308,11 @@ def resend_invitation(customer: str, user: str) -> ApiResponse[None]:
 		return ApiResponse.error(
 			_("{0} is disabled. Ask our team to turn the account back on.").format(row.user)
 		)
+
+	if account.redirect_url != PORTAL_URL:
+		account.redirect_url = PORTAL_URL
+		account.flags.ignore_permissions = True
+		account.save()
 
 	account.send_welcome_mail_to_user()
 	return ApiResponse.success(_("Invitation sent again to {0}.").format(row.user))
