@@ -53,6 +53,7 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
 
   const orderName = ref<string | null>(null);
   const company = ref<string | null>(null);
+  const movedFrom = ref<string | null>(null);
   const address = ref<string | null>(null);
   const deliveryDate = ref<string | null>(null);
   const poNo = ref("");
@@ -120,7 +121,9 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
 
   function fill(data: OrderForm) {
     const order = data.order;
-    company.value = order?.company ?? (data.companies.length === 1 ? data.companies[0]! : null);
+    const kept = order?.company && data.companies.includes(order.company) ? order.company : null;
+    movedFrom.value = order?.company && !kept ? order.company : null;
+    company.value = kept ?? (data.companies.length === 1 ? data.companies[0]! : null);
     address.value =
       order?.shipping_address ?? (data.addresses.length === 1 ? data.addresses[0]!.name : null);
     deliveryDate.value = order?.delivery_date ?? null;
@@ -406,6 +409,7 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
     unavailable,
     orderName,
     company,
+    movedFrom,
     companies,
     address,
     addresses,

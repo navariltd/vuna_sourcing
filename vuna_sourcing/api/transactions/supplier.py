@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import cint, flt, format_datetime, nowdate
 
 from vuna_sourcing.api.response import ApiResponse
+from vuna_sourcing.api.transactions.account_status import ensure_can_act
 from vuna_sourcing.api.transactions.bidding import (
 	AWARD,
 	AWARD_ITEM,
@@ -543,6 +544,7 @@ def save_quote(
 	terms: str | None = None,
 ) -> ApiResponse[dict]:
 	supplier = invited_supplier(name, supplier)
+	ensure_can_act(SUPPLIER, supplier)
 	require(SUPPLIER_QUOTATION, WRITE if find_quote(name, supplier) else CREATE)
 	request = open_request(name)
 	if is_open_bid(request) and is_sent(name, supplier):
@@ -567,6 +569,7 @@ def send_quote(
 	terms: str | None = None,
 ) -> dict:
 	supplier = invited_supplier(name, supplier)
+	ensure_can_act(SUPPLIER, supplier)
 	require(SUPPLIER_QUOTATION, WRITE if find_quote(name, supplier) else CREATE)
 	request = open_request(name)
 	doc = draft_or_new_quote(request, supplier)
@@ -591,6 +594,7 @@ def send_quote(
 @frappe.whitelist(methods=["POST"])
 def decline_quote(name: str, reason: str, supplier: str | None = None) -> dict:
 	supplier = invited_supplier(name, supplier)
+	ensure_can_act(SUPPLIER, supplier)
 	require(SUPPLIER_QUOTATION, CREATE, WRITE)
 
 	if not (reason or "").strip():

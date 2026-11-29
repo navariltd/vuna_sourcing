@@ -39,7 +39,9 @@ const isMobile = useIsMobile();
 const live = createLiveBidsResource();
 
 const supplier = computed(() =>
-	portal.activeParty?.party_type === "Supplier" ? portal.activeParty.name : null
+	portal.activeParty?.party_type === "Supplier" && !portal.activeParty.disabled
+		? portal.activeParty.name
+		: null
 );
 const bids = computed<LiveBid[]>(() => (live.data as ApiResponse<LiveBid[]> | null)?.data ?? []);
 const rfqOnScreen = computed(() =>

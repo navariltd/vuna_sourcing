@@ -14,6 +14,7 @@ from pypika.terms import ExistsCriterion
 
 from vuna_sourcing.api.onboarding import validate_upload
 from vuna_sourcing.api.response import ApiResponse
+from vuna_sourcing.api.transactions.account_status import ensure_can_act
 from vuna_sourcing.api.transactions.branches import (
 	BRANCH_FIELD,
 	branch_restrictions,
@@ -75,6 +76,12 @@ def ordering_customer(customer: str | None) -> str:
 		frappe.throw(_("Choose the customer account you are ordering for."))
 
 	party_scope(CUSTOMER, customer)
+	return customer
+
+
+def acting_customer(customer: str | None) -> str:
+	customer = ordering_customer(customer)
+	ensure_can_act(CUSTOMER, customer)
 	return customer
 
 
@@ -661,7 +668,7 @@ def prepared_order(
 	details: dict | str | None = None,
 ):
 	ensure_orders_enabled()
-	customer = ordering_customer(customer)
+	customer = acting_customer(customer)
 	require(SALES_ORDER, WRITE if name else CREATE)
 
 	if name:
@@ -976,7 +983,7 @@ def zero_totals(doc) -> None:
 @frappe.whitelist(methods=["POST"])
 def clear_order(customer: str, name: str) -> ApiResponse[dict]:
 	ensure_orders_enabled()
-	customer = ordering_customer(customer)
+	customer = acting_customer(customer)
 	require(SALES_ORDER, WRITE)
 	doc = locked_draft(name, customer)
 
@@ -992,7 +999,7 @@ def clear_order(customer: str, name: str) -> ApiResponse[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def delete_order(customer: str, name: str) -> ApiResponse[None]:
-	customer = ordering_customer(customer)
+	customer = acting_customer(customer)
 	require(SALES_ORDER, DELETE)
 	doc = locked_draft(name, customer)
 	frappe.delete_doc(SALES_ORDER, doc.name, ignore_permissions=True)
@@ -1001,7 +1008,7 @@ def delete_order(customer: str, name: str) -> ApiResponse[None]:
 
 @frappe.whitelist(methods=["POST"])
 def withdraw_order(customer: str, name: str) -> ApiResponse[dict]:
-	customer = ordering_customer(customer)
+	customer = acting_customer(customer)
 	require(SALES_ORDER, WRITE)
 	doc = locked_portal_order(name, customer)
 
@@ -1020,10 +1027,8 @@ def withdraw_order(customer: str, name: str) -> ApiResponse[dict]:
 @frappe.whitelist(methods=["POST"])
 def attach_po_document() -> ApiResponse[dict]:
 	ensure_orders_enabled()
-	customer = ordering_customer(frappe.form_dict.get("customer"))
+	customer = acting_customer(frappe.form_dict.get("customer"))
 	require(SALES_ORDER, CREATE, WRITE)
-	if frappe.get_cached_value(CUSTOMER, customer, "disabled"):
-		frappe.throw(_("This account is disabled, so it cannot place orders. Please contact us."))
 
 	content = getattr(frappe.local, "uploaded_file", None)
 	filename = getattr(frappe.local, "uploaded_filename", None)

@@ -192,6 +192,23 @@
    "child": 1,
    "collapsible": 1,
    "hidden": 0,
+   "icon": "route",
+   "indent": 0,
+   "is_default_module": 0,
+   "keep_closed": 0,
+   "label": "RFQ Tracker",
+   "link_to": "rfq-tracker",
+   "link_type": "Page",
+   "open_in_new_tab": 0,
+   "show_arrow": 0,
+   "type": "Link",
+   "idx": 12
+  },
+  {
+   "added": 0,
+   "child": 1,
+   "collapsible": 1,
+   "hidden": 0,
    "icon": "file-check",
    "indent": 0,
    "is_default_module": 0,
@@ -202,7 +219,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 12
+   "idx": 13
   },
   {
    "added": 0,
@@ -219,7 +236,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 13
+   "idx": 14
   },
   {
    "added": 0,
@@ -236,7 +253,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 14
+   "idx": 15
   },
   {
    "added": 0,
@@ -251,7 +268,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 15
+   "idx": 16
   },
   {
    "added": 0,
@@ -268,7 +285,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 16
+   "idx": 17
   },
   {
    "added": 0,
@@ -285,7 +302,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 17
+   "idx": 18
   },
   {
    "added": 0,
@@ -302,7 +319,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 18
+   "idx": 19
   },
   {
    "added": 0,
@@ -319,7 +336,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 19
+   "idx": 20
   },
   {
    "added": 0,
@@ -334,7 +351,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 20
+   "idx": 21
   },
   {
    "added": 0,
@@ -351,7 +368,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 21
+   "idx": 22
   },
   {
    "added": 0,
@@ -368,7 +385,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 22
+   "idx": 23
   },
   {
    "added": 0,
@@ -383,7 +400,7 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Section Break",
-   "idx": 23
+   "idx": 24
   },
   {
    "added": 0,
@@ -400,10 +417,10 @@
    "open_in_new_tab": 0,
    "show_arrow": 0,
    "type": "Link",
-   "idx": 24
+   "idx": 25
   }
  ],
- "modified": "2026-11-28 11:00:00.000000",
+ "modified": "2026-11-29 21:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Sourcing",
  "name": "Sourcing",
