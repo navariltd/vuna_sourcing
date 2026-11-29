@@ -237,7 +237,7 @@ class TestSignup(IntegrationTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-		self.assertEqual(entry["route"], "/desk/sourcing")
+		self.assertEqual(entry["route"], "/desk/sourcing-home")
 		with self.set_user(staff.name):
 			self.assertTrue(has_app_permission())
 
