@@ -4,6 +4,7 @@
 import frappe
 from frappe import _
 
+from vuna_sourcing.api.transactions.account_status import account_status, hold_release_date, status_fields
 from vuna_sourcing.utils import (
 	CUSTOMER,
 	PARTY_TYPES,
@@ -24,7 +25,7 @@ def get_current_user() -> str:
 	return user
 
 
-def get_linked_parties(user: str | None = None) -> list[dict]:
+def get_linked_parties(user: str | None = None, include_disabled: bool = False) -> list[dict]:
 	user = user or get_current_user()
 	roles = set(frappe.get_roles(user))
 
@@ -45,10 +46,20 @@ def get_linked_parties(user: str | None = None) -> list[dict]:
 		if not names:
 			continue
 
+		filters = {"name": ("in", names)}
+		if not include_disabled:
+			filters["disabled"] = 0
+
 		for record in frappe.get_all(
 			party_type,
-			filters={"name": ("in", names)},
-			fields=["name", f"{party_type.lower()}_name as title", "image", "disabled"],
+			filters=filters,
+			fields=[
+				"name",
+				f"{party_type.lower()}_name as title",
+				"image",
+				"disabled",
+				*status_fields(party_type),
+			],
 			order_by="modified desc",
 		):
 			parties.append(
@@ -58,6 +69,8 @@ def get_linked_parties(user: str | None = None) -> list[dict]:
 					"title": record.title or record.name,
 					"image": record.image,
 					"disabled": bool(record.disabled),
+					"status": account_status(party_type, record),
+					"hold_until": hold_release_date(party_type, record),
 				}
 			)
 
@@ -70,12 +83,30 @@ def check_party_access(party_type: str, party: str, user: str | None = None):
 	if party_type not in PARTY_TYPES:
 		frappe.throw(_("{0} is not a portal party type.").format(party_type), frappe.PermissionError)
 
-	allowed = any(p["party_type"] == party_type and p["name"] == party for p in get_linked_parties(user))
-	if not allowed:
+	linked = next(
+		(
+			p
+			for p in get_linked_parties(user, include_disabled=True)
+			if p["party_type"] == party_type and p["name"] == party
+		),
+		None,
+	)
+	if not linked:
 		frappe.throw(
 			_("You do not have access to {0} {1}.").format(_(party_type), party),
 			frappe.PermissionError,
 		)
+
+	if linked["disabled"]:
+		frappe.throw(
+			account_disabled_message(linked["title"]), frappe.PermissionError, title=_("Account disabled")
+		)
+
+
+def account_disabled_message(title: str) -> str:
+	return _(
+		"{0} has been disabled, so its documents are no longer available here. Please contact us."
+	).format(title)
 
 
 @frappe.whitelist()
@@ -92,7 +123,7 @@ def get_session() -> dict:
 	profile = frappe.db.get_value(
 		"User", user, ["full_name", "user_image", "email", "user_type"], as_dict=True
 	)
-	parties = get_linked_parties(user)
+	parties = get_linked_parties(user, include_disabled=True)
 	restricted = branch_restrictions(user)
 	managed = admin_customers(user) if team_management_enabled() else set()
 	for party in parties:

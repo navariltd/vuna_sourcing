@@ -2,7 +2,9 @@
 import { computed, h, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
+	Alert,
 	Avatar,
+	Badge,
 	BottomSheet,
 	Button,
 	DesktopShell,
@@ -21,6 +23,7 @@ import {
 import { useIsMobile } from "@/composables/useViewport";
 import { usePageTransition } from "@/composables/usePageTransition";
 import { usePortalSettings } from "@/composables/usePortalSettings";
+import { shortDate } from "@/data/purchase";
 import { useCreditStatus } from "@/composables/useCreditStatus";
 import CreditLimitCard from "@/components/CreditLimitCard.vue";
 import { usePartySwitch } from "@/composables/usePartySwitch";
@@ -34,6 +37,12 @@ import BranchFilter from "@/components/BranchFilter.vue";
 import PortalSettings from "@/components/PortalSettings.vue";
 import LiveBidDock from "@/components/LiveBidDock.vue";
 import PortalSearch from "@/components/PortalSearch.vue";
+import NotificationsPanel from "@/components/NotificationsPanel.vue";
+import NotificationList from "@/components/NotificationList.vue";
+import AccountDisabled from "@/components/AccountDisabled.vue";
+import SideSheet from "@/components/SideSheet.vue";
+import { useNotificationFeed, useNotifications } from "@/composables/useNotifications";
+import { badgeCount } from "@/data/notifications";
 import { appsFor, installedApps } from "@/data/apps";
 import type { InstalledApp } from "@/data/apps";
 import type { SearchPageLink } from "@/components/PortalSearch.vue";
@@ -43,7 +52,29 @@ const route = useRoute();
 const router = useRouter();
 const { setActiveParty } = usePartySwitch();
 
-const showRail = computed(() => portal.parties.length > 1);
+const PARTYLESS_ROUTES = ["ApplicationList", "ApplicationForm", "ApplicationDetail"];
+
+const activeDisabled = computed(() => !!portal.activeParty?.disabled);
+
+const showDisabled = computed(
+	() => activeDisabled.value && !PARTYLESS_ROUTES.includes(String(route.name))
+);
+
+const holdNotice = computed(() => {
+	const party = portal.activeParty;
+	if (!party || party.disabled || !party.status || party.status === "Active") return null;
+	const title =
+		party.status === "Frozen"
+			? `${party.title} is frozen`
+			: party.hold_until
+			? `${party.title} is on hold until ${shortDate(party.hold_until)}`
+			: `${party.title} is on hold`;
+	return {
+		title,
+		description:
+			"You can view your documents, but you cannot make changes for now. Please contact us.",
+	};
+});
 
 const activeKey = computed(() => (portal.activeParty ? partyKey(portal.activeParty) : null));
 
@@ -134,8 +165,12 @@ watch(portalSettings.open, (isOpen) => {
 
 const canApply = computed(() => portal.canApply && portal.partyTypesToJoin.length > 0);
 
-const isSupplier = computed(() => portal.activeParty?.party_type === "Supplier");
-const isCustomer = computed(() => portal.activeParty?.party_type === "Customer");
+const isSupplier = computed(
+	() => portal.activeParty?.party_type === "Supplier" && !activeDisabled.value
+);
+const isCustomer = computed(
+	() => portal.activeParty?.party_type === "Customer" && !activeDisabled.value
+);
 
 const NEW_APPLICATION = { new: "1" };
 
@@ -253,9 +288,9 @@ const sellingLinks = computed(() =>
 
 const navSections = computed<NavSection[]>(() => {
 	const sections: NavSection[] = [];
-	if (portal.suppliers.length)
+	if (portal.suppliers.some((party) => !party.disabled))
 		sections.push({ label: "Buying", links: buyingLinks.value, collapsible: true });
-	if (portal.customers.length)
+	if (portal.customers.some((party) => !party.disabled))
 		sections.push({ label: "Selling", links: sellingLinks.value, collapsible: true });
 	sections.push({
 		label: "Onboarding",
@@ -285,6 +320,22 @@ const tabs = computed(() => {
 const moreSheet = ref(false);
 
 const searchOpen = ref(false);
+
+const notifications = useNotifications();
+const notificationsOpen = notifications.open;
+const notificationCount = notifications.count;
+const BELL_ID = "portal-notifications-bell";
+useNotificationFeed();
+
+const bellLabel = computed(() =>
+	notificationCount.value
+		? `Notifications, ${notificationCount.value} need${
+				notificationCount.value === 1 ? "s" : ""
+		  } your attention`
+		: "Notifications"
+);
+
+const canSearch = computed(() => portal.hasParties && !activeDisabled.value);
 
 function openSearch() {
 	searchOpen.value = true;
@@ -359,18 +410,45 @@ function runAccountAction(action: () => void) {
 					</span>
 				</div>
 				<Button
-					v-if="portal.hasParties"
+					v-if="canSearch"
 					variant="ghost"
 					size="md"
 					icon="lucide-search"
 					aria-label="Search"
 					@click="searchOpen = true"
 				/>
+				<span v-if="notifications.enabled.value" class="relative inline-flex">
+					<Button
+						variant="ghost"
+						size="md"
+						icon="lucide-bell"
+						:aria-label="bellLabel"
+						:aria-expanded="notificationsOpen"
+						@click="notifications.toggle()"
+					/>
+					<Badge
+						v-if="notificationCount"
+						class="pointer-events-none absolute -right-2 top-0 rounded-full shadow-[0_0_0_2px_var(--surface-base)]"
+						variant="solid"
+						theme="red"
+						size="sm"
+						:label="badgeCount(notificationCount)"
+						aria-hidden="true"
+					/>
+				</span>
 			</div>
 			<BranchFilter class="border-b border-outline-gray-2 px-4 py-2" />
 		</div>
 
-		<div class="relative overflow-x-clip">
+		<AccountDisabled v-if="showDisabled" />
+		<div v-else class="relative overflow-x-clip">
+			<Alert
+				v-if="holdNotice"
+				class="mx-4 mt-3"
+				theme="amber"
+				:title="holdNotice.title"
+				:description="holdNotice.description"
+			/>
 			<RouterView v-slot="{ Component, route: pageRoute }">
 				<Transition :name="transitionName" @before-leave="holdLeavingPage">
 					<div :key="pageRoute.fullPath" class="page-layer">
@@ -433,17 +511,20 @@ function runAccountAction(action: () => void) {
 	</MobileShell>
 
 	<DesktopShell v-else>
-		<template v-if="showRail" #rail>
+		<template #rail>
 			<SidebarRail class="gap-2 !bg-surface-gray-4">
 				<SidebarRailItem
 					v-for="party in portal.parties"
 					:key="partyKey(party)"
 					:label="party.title"
-					:description="party.party_type"
+					:description="
+						party.disabled ? `${party.party_type} · Disabled` : party.party_type
+					"
 					:active="partyKey(party) === activeKey"
 					@click="switchParty(party)"
 				>
 					<Avatar
+						:class="{ 'opacity-50 grayscale': party.disabled }"
 						:image="party.image || undefined"
 						:label="party.title"
 						size="lg"
@@ -452,6 +533,28 @@ function runAccountAction(action: () => void) {
 				</SidebarRailItem>
 
 				<div class="mt-auto flex flex-col items-center gap-2 pb-1">
+					<SidebarRailItem
+						:id="BELL_ID"
+						:label="bellLabel"
+						variant="ghost"
+						:active="notificationsOpen"
+						:aria-expanded="notificationsOpen"
+						aria-controls="portal-notifications"
+						@click="notifications.toggle()"
+					>
+						<span class="relative inline-flex">
+							<i class="lucide-bell size-4" aria-hidden="true" />
+							<Badge
+								v-if="notificationCount"
+								class="pointer-events-none absolute -right-3.5 -top-2.5 rounded-full shadow-[0_0_0_2px_var(--surface-sidebar)]"
+								variant="solid"
+								theme="red"
+								size="sm"
+								:label="badgeCount(notificationCount)"
+								aria-hidden="true"
+							/>
+						</span>
+					</SidebarRailItem>
 					<SidebarRailItem
 						v-if="portal.canApply"
 						label="Onboard"
@@ -472,106 +575,123 @@ function runAccountAction(action: () => void) {
 		</template>
 
 		<template #sidebar>
-			<Sidebar>
-				<SidebarHeader
-					:title="headerTitle"
-					:subtitle="headerSubtitle || undefined"
-					:show-logo="!showRail"
-					:menu-items="headerMenu"
-				>
-					<template v-if="!showRail" #prefix>
-						<Avatar
-							:image="portal.activeParty?.image || undefined"
-							:label="headerTitle"
-							size="md"
-							shape="square"
-						/>
-					</template>
-				</SidebarHeader>
-
-				<PartySwitcher class="px-2 pb-1" />
-				<BranchFilter class="px-2 pb-1" />
-
-				<div v-if="portal.hasParties" class="px-2 pb-1">
-					<button
-						type="button"
-						class="flex h-8 w-full items-center gap-2 rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-left text-base text-ink-gray-5 transition-colors hover:border-outline-gray-3 hover:text-ink-gray-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
-						aria-label="Search the portal"
-						@click="searchOpen = true"
+			<div class="relative flex h-full shrink-0">
+				<Sidebar>
+					<SidebarHeader
+						:title="headerTitle"
+						:subtitle="headerSubtitle || undefined"
+						:show-logo="!portal.isMultiParty"
+						:menu-items="headerMenu"
 					>
-						<i class="lucide-search size-4 shrink-0" aria-hidden="true" />
-						<span class="flex-1 truncate">Search</span>
-						<kbd
-							class="shrink-0 rounded-4 border border-outline-gray-2 bg-surface-gray-1 px-1 py-px font-sans text-[11px] leading-4 text-ink-gray-5"
-							aria-label="Command or Control plus K"
-						>
-							⌘/Ctrl K
-						</kbd>
-					</button>
-				</div>
-
-				<div class="flex-1 overflow-y-auto px-2 py-1">
-					<SidebarItem
-						v-if="portal.hasParties"
-						label="Overview"
-						icon="lucide-layout-dashboard"
-						:route="{ name: 'PortalOverview' }"
-					/>
-
-					<SidebarSection
-						v-for="section in navSections"
-						:key="section.label"
-						:label="section.label"
-						:collapsible="section.collapsible"
-					>
-						<SidebarItem
-							v-for="link in section.links"
-							:key="link.route"
-							:label="link.label"
-							:route="{ name: link.route, query: link.query }"
-						>
-							<template #prefix>
-								<i
-									:class="[
-										link.look.icon,
-										ACCENTS[link.look.accent].icon,
-										'size-4',
-									]"
-									aria-hidden="true"
-								/>
-							</template>
-						</SidebarItem>
-					</SidebarSection>
-				</div>
-
-				<CreditLimitCard class="mx-2 mb-2" />
-
-				<div class="border-t p-2">
-					<Dropdown :options="userMenu" placement="top-start" class="w-full">
-						<button
-							class="flex w-full items-center gap-2 rounded-4 p-1 text-left hover:bg-surface-gray-2"
-						>
+						<template v-if="!portal.isMultiParty" #prefix>
 							<Avatar
-								:image="portal.user?.image || undefined"
-								:label="portal.user?.full_name || '?'"
+								:image="portal.activeParty?.image || undefined"
+								:label="headerTitle"
 								size="md"
+								shape="square"
 							/>
-							<span class="min-w-0 flex-1">
-								<span class="block truncate text-base font-medium text-ink-gray-8">
-									{{ portal.user?.full_name }}
-								</span>
-								<span class="block truncate text-xs text-ink-gray-5">
-									{{ portal.user?.email }}
-								</span>
-							</span>
-							<i class="lucide-chevrons-up-down size-4 shrink-0 text-ink-gray-5" />
+						</template>
+					</SidebarHeader>
+
+					<PartySwitcher class="px-2 pb-1" />
+					<BranchFilter class="px-2 pb-1" />
+
+					<div v-if="canSearch" class="px-2 pb-1">
+						<button
+							type="button"
+							class="flex h-8 w-full items-center gap-2 rounded-6 border border-outline-gray-2 bg-surface-base px-2 text-left text-base text-ink-gray-5 transition-colors hover:border-outline-gray-3 hover:text-ink-gray-7 focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
+							aria-label="Search the portal"
+							@click="searchOpen = true"
+						>
+							<i class="lucide-search size-4 shrink-0" aria-hidden="true" />
+							<span class="flex-1 truncate">Search</span>
+							<kbd
+								class="shrink-0 rounded-4 border border-outline-gray-2 bg-surface-gray-1 px-1 py-px font-sans text-[11px] leading-4 text-ink-gray-5"
+								aria-label="Command or Control plus K"
+							>
+								⌘/Ctrl K
+							</kbd>
 						</button>
-					</Dropdown>
-				</div>
-			</Sidebar>
+					</div>
+
+					<div class="flex-1 overflow-y-auto px-2 py-1">
+						<SidebarItem
+							v-if="portal.hasParties && !activeDisabled"
+							label="Overview"
+							icon="lucide-layout-dashboard"
+							:route="{ name: 'PortalOverview' }"
+						/>
+
+						<SidebarSection
+							v-for="section in navSections"
+							:key="section.label"
+							:label="section.label"
+							:collapsible="section.collapsible"
+						>
+							<SidebarItem
+								v-for="link in section.links"
+								:key="link.route"
+								:label="link.label"
+								:route="{ name: link.route, query: link.query }"
+							>
+								<template #prefix>
+									<i
+										:class="[
+											link.look.icon,
+											ACCENTS[link.look.accent].icon,
+											'size-4',
+										]"
+										aria-hidden="true"
+									/>
+								</template>
+							</SidebarItem>
+						</SidebarSection>
+					</div>
+
+					<CreditLimitCard class="mx-2 mb-2" />
+
+					<div class="border-t p-2">
+						<Dropdown :options="userMenu" placement="top-start" class="w-full">
+							<button
+								class="flex w-full items-center gap-2 rounded-4 p-1 text-left hover:bg-surface-gray-2"
+							>
+								<Avatar
+									:image="portal.user?.image || undefined"
+									:label="portal.user?.full_name || '?'"
+									size="md"
+								/>
+								<span class="min-w-0 flex-1">
+									<span
+										class="block truncate text-base font-medium text-ink-gray-8"
+									>
+										{{ portal.user?.full_name }}
+									</span>
+									<span class="block truncate text-xs text-ink-gray-5">
+										{{ portal.user?.email }}
+									</span>
+								</span>
+								<i
+									class="lucide-chevrons-up-down size-4 shrink-0 text-ink-gray-5"
+								/>
+							</button>
+						</Dropdown>
+					</div>
+				</Sidebar>
+				<NotificationsPanel v-if="notifications.enabled.value" :trigger-id="BELL_ID" />
+			</div>
 		</template>
 
-		<RouterView :key="route.fullPath" />
+		<AccountDisabled v-if="showDisabled" />
+		<template v-else>
+			<Alert
+				v-if="holdNotice"
+				class="mx-5 mt-4"
+				theme="amber"
+				:title="holdNotice.title"
+				:description="holdNotice.description"
+			/>
+			<RouterView :key="route.fullPath" />
+		</template>
 	</DesktopShell>
 
 	<BottomSheet v-if="isMobile" v-model:open="accountSheet" title="Account">
@@ -665,7 +785,15 @@ function runAccountAction(action: () => void) {
 		</div>
 	</BottomSheet>
 
+	<SideSheet
+		v-if="isMobile && notifications.enabled.value"
+		v-model:open="notificationsOpen"
+		title="Notifications"
+	>
+		<NotificationList class="-mx-4" @navigate="notificationsOpen = false" />
+	</SideSheet>
+
 	<PortalSettings v-model:open="settingsOpen" />
-	<PortalSearch v-if="portal.hasParties" v-model:open="searchOpen" :pages="searchPages" />
+	<PortalSearch v-if="canSearch" v-model:open="searchOpen" :pages="searchPages" />
 	<LiveBidDock />
 </template>

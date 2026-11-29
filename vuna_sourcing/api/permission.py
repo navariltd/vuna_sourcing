@@ -18,6 +18,7 @@ PORTAL_USER_ROLE = "Sourcing Portal User"
 PORTAL_ROLES = ("Supplier", "Customer", PORTAL_USER_ROLE)
 
 PORTAL_HOME_PAGE = "vuna-sourcing"
+PORTAL_URL = f"/{PORTAL_HOME_PAGE}"
 WEBSITE_USER = "Website User"
 
 

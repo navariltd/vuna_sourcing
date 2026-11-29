@@ -8,6 +8,7 @@ from frappe import _
 from frappe.utils import cint, cstr, flt, strip_html
 
 from vuna_sourcing.api.response import ApiResponse
+from vuna_sourcing.api.transactions.account_status import ensure_can_act
 from vuna_sourcing.api.transactions.branches import BRANCH_FIELD, customer_scope_filters, requested_branches
 from vuna_sourcing.api.transactions.common import all_of, empty_page, find_documents, page_of, party_scope
 from vuna_sourcing.api.transactions.rights import READ, require
@@ -383,6 +384,7 @@ def submit_credit_request(
 ) -> ApiResponse[dict]:
 	ensure_enabled()
 	customer = requesting_customer(customer)
+	ensure_can_act(CUSTOMER, customer)
 	own_invoice(sales_invoice, customer)
 
 	doc = frappe.new_doc(DOCTYPE)
@@ -403,7 +405,8 @@ def resubmit_credit_request(
 	description: str | None = None,
 ) -> ApiResponse[dict]:
 	ensure_enabled()
-	doc = own_request(name, [requesting_customer(customer)])
+	ensure_can_act(CUSTOMER, requesting_customer(customer))
+	doc = own_request(name, [customer])
 	if doc.request_status != RETURNED:
 		frappe.throw(_("Only a request we sent back for changes can be resubmitted."))
 
@@ -417,7 +420,8 @@ def resubmit_credit_request(
 
 @frappe.whitelist(methods=["POST"])
 def withdraw_credit_request(customer: str, name: str) -> ApiResponse[dict]:
-	doc = own_request(name, [requesting_customer(customer)])
+	ensure_can_act(CUSTOMER, requesting_customer(customer))
+	doc = own_request(name, [customer])
 	if doc.docstatus != 1 or doc.request_status not in EDITABLE_AFTER_SUBMIT:
 		frappe.throw(_("This request has been decided, so it can no longer be withdrawn."))
 
