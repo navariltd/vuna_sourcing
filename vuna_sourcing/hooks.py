@@ -193,7 +193,11 @@ doc_events = {
 	"Request for Quotation": {
 		"validate": "vuna_sourcing.overrides.server.request_for_quotation.validate",
 		"before_submit": "vuna_sourcing.overrides.server.request_for_quotation.before_submit",
-		"on_submit": "vuna_sourcing.overrides.server.request_for_quotation.on_submit",
+		"on_submit": [
+			"vuna_sourcing.overrides.server.request_for_quotation.on_submit",
+			"vuna_sourcing.api.transactions.notifications.notify_invited_suppliers",
+		],
+		"on_cancel": "vuna_sourcing.api.transactions.notifications.notify_invited_suppliers",
 	},
 	"Supplier Quotation": {
 		"validate": "vuna_sourcing.overrides.server.supplier_quotation.validate",

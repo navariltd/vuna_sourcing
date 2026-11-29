@@ -17,6 +17,7 @@ export function useCreditStatus() {
   const customer = computed(() =>
     portal.features.credit_limits &&
     portal.activeParty?.party_type === "Customer" &&
+    !portal.activeParty.disabled &&
     portal.activeParty.all_branches !== false
       ? portal.activeParty.name
       : null,

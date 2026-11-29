@@ -12,6 +12,12 @@ frappe.ui.form.on("Request for Quotation", {
 	},
 
 	refresh(frm) {
+		if (!frm.is_new()) {
+			frm.add_custom_button(__("Track progress"), () =>
+				frappe.set_route(`/desk/rfq-tracker?rfq=${encodeURIComponent(frm.doc.name)}`)
+			);
+		}
+
 		if (frm.doc.docstatus !== 1) return;
 
 		add_award_actions(frm);
