@@ -18,7 +18,7 @@ from vuna_sourcing.api.permission import (
 )
 from vuna_sourcing.api.response import ApiResponse, ResponseStatus
 from vuna_sourcing.api.signup import get_signup_context, sign_up, signups_allowed_per_hour
-from vuna_sourcing.tests import make_test_user
+from vuna_sourcing.tests import landing_after_setting_password, make_test_user
 from vuna_sourcing.utils import get_app_branding
 
 SHARED_IP = "203.0.113.10"
@@ -214,6 +214,13 @@ class TestSignup(IntegrationTestCase):
 		self.assertTrue(user.enabled)
 		self.assertTrue(user.send_welcome_email)
 		self.assertFalse(user.default_app, "their role home page sends them to the portal, not the desk")
+
+	def test_a_new_signup_lands_on_the_portal_after_setting_a_password(self):
+		"""The setup link from the signup email opens the portal, not the desk or another app's portal."""
+		email = self.new_email()
+		sign_up("Jane", "Doe", email)
+
+		self.assertEqual(landing_after_setting_password(email), "/vuna-sourcing")
 
 	def test_a_new_signup_holds_the_portal_role(self):
 		"""The key to the portal, granted at signup — approval is what adds Supplier or Customer."""

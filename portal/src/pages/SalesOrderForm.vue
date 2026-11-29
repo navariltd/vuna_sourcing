@@ -11,6 +11,7 @@ import {
 import type { Ref } from "vue";
 import { onBeforeRouteLeave, useRouter } from "vue-router";
 import {
+	Alert,
 	Avatar,
 	Badge,
 	BottomSheet,
@@ -56,7 +57,18 @@ const customer = computed(() =>
 const draft = useOrderDraft(customer, toRef(props, "name"));
 provideOrderDraft(draft);
 
-const { form, loading, unavailable, orderName, company, companies, lines, units, busy } = draft;
+const {
+	form,
+	loading,
+	unavailable,
+	orderName,
+	company,
+	movedFrom,
+	companies,
+	lines,
+	units,
+	busy,
+} = draft;
 
 const category = ref<string | null>(null);
 const isWide = useIsWide();
@@ -547,6 +559,17 @@ const title = computed(() => (orderName.value ? `Draft ${orderName.value}` : "Ne
 				</aside>
 
 				<div class="min-w-0">
+					<Alert
+						v-if="movedFrom"
+						class="mb-3"
+						theme="amber"
+						:title="`You can no longer order from ${movedFrom}`"
+						:description="
+							company
+								? `This draft now orders from ${company}. Check your items and prices before sending.`
+								: 'Choose the company to order from, then check your items and prices before sending.'
+						"
+					/>
 					<div
 						v-if="companies.length > 1"
 						class="mb-3 flex items-center gap-3 rounded-8 border border-outline-gray-2 bg-surface-gray-1 p-2.5 pr-3"

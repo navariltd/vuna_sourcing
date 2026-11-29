@@ -8,7 +8,7 @@ from frappe import _
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, escape_html, validate_email_address
 
-from vuna_sourcing.api.permission import PORTAL_USER_ROLE
+from vuna_sourcing.api.permission import PORTAL_URL, PORTAL_USER_ROLE
 from vuna_sourcing.api.response import ApiResponse
 from vuna_sourcing.utils import get_open_party_types, get_portal_branding
 
@@ -118,6 +118,7 @@ def sign_up(first_name: str, last_name: str, email: str) -> ApiResponse[SignupRe
 			"enabled": 1,
 			"user_type": "Website User",
 			"send_welcome_email": 1,
+			"redirect_url": PORTAL_URL,
 			"roles": [{"role": PORTAL_USER_ROLE}],
 		}
 	)

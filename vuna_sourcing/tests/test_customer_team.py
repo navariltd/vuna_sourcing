@@ -14,7 +14,7 @@ from vuna_sourcing.api.transactions.team import (
 	resend_invitation,
 	update_member_branches,
 )
-from vuna_sourcing.tests import make_test_user
+from vuna_sourcing.tests import landing_after_setting_password, make_test_user
 from vuna_sourcing.tests.sourcing_fixtures import SourcingFixtures
 
 SETTINGS = "Sourcing Settings"
@@ -115,6 +115,25 @@ class TestCustomerTeam(SourcingFixtures, IntegrationTestCase):
 			frappe.db.exists("Email Queue Recipient", {"recipient": email}),
 			"the welcome email asks them to set a password",
 		)
+
+	def test_an_invited_person_lands_on_the_portal_after_setting_a_password(self):
+		"""Other apps' home pages and the desk default must not take an invited person away from the portal."""
+		email = f"{frappe.generate_hash(length=10)}@example.com"
+		with self.set_user(self.admin):
+			self.invite(email)
+
+		self.assertEqual(landing_after_setting_password(email), "/vuna-sourcing")
+		self.assertFalse(
+			frappe.db.get_value("User", email, "redirect_url"), "only the first sign-in is steered"
+		)
+
+	def test_a_resent_invitation_lands_on_the_portal_again(self):
+		"""Resending restores the portal landing even for people invited before it was recorded."""
+		frappe.db.set_value("User", self.member, "redirect_url", None)
+		with self.set_user(self.admin):
+			self.assertTrue(resend_invitation(self.customer, self.member).ok)
+
+		self.assertEqual(landing_after_setting_password(self.member), "/vuna-sourcing")
 
 	def test_an_invite_with_no_branches_gives_every_branch(self):
 		"""Leaving branches empty gives the new person the whole customer account."""
@@ -265,11 +284,12 @@ class TestCustomerTeam(SourcingFixtures, IntegrationTestCase):
 		self.assertEqual(frappe.db.get_value("User", self.member, "enabled"), 1)
 
 	def test_a_disabled_customer_cannot_change_its_team(self):
-		"""A disabled account can still be seen but not changed."""
+		"""A disabled account is closed on the portal, team included."""
 		frappe.db.set_value("Customer", self.customer, "disabled", 1)
 
 		with self.set_user(self.admin):
-			self.assertRaises(frappe.ValidationError, self.invite)
+			self.assertRaises(frappe.PermissionError, self.invite)
+			self.assertRaises(frappe.PermissionError, get_team, self.customer)
 
 	def test_an_invitation_can_be_resent_until_they_sign_in(self):
 		"""Resending is for people who have not signed in yet."""
