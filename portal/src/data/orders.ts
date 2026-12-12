@@ -28,6 +28,7 @@ export interface PoDocument {
 
 export interface PoDocumentRules {
   required: boolean;
+  number_required: boolean;
   file_types: string[];
   max_file_size_mb: number | null;
 }

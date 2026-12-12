@@ -11,6 +11,7 @@
   "allow_customer_sales_orders",
   "default_ordering_company",
   "column_break_customer_orders",
+  "require_po_number",
   "require_po_document",
   "section_order_fields",
   "portal_order_fields",
@@ -395,6 +396,14 @@
   {
    "default": "0",
    "depends_on": "allow_customer_sales_orders",
+   "description": "Customers must enter their PO / LPO number before they can send a portal order.",
+   "fieldname": "require_po_number",
+   "fieldtype": "Check",
+   "label": "Require a PO Number on Portal Orders"
+  },
+  {
+   "default": "0",
+   "depends_on": "allow_customer_sales_orders",
    "description": "When a customer types a PO / LPO number on a portal order, they must attach the LPO document (PDF or image) before they can send the order. Drafts can still be saved without it.",
    "fieldname": "require_po_document",
    "fieldtype": "Check",
@@ -431,7 +440,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-11-23 09:15:30.058667",
+ "modified": "2026-12-12 11:50:21.165853",
  "modified_by": "Administrator",
  "module": "Vuna Sourcing",
  "name": "Sourcing Settings",

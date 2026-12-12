@@ -56,6 +56,7 @@ class SourcingSettings(Document):
 		registration_mode: DF.Literal["Invitation Only", "Open to Public"]
 		require_branch_for_branch_customers: DF.Check
 		require_po_document: DF.Check
+		require_po_number: DF.Check
 		reviewer_role: DF.Link | None
 		show_customer_credit_limits: DF.Check
 	# end: auto-generated types
