@@ -3,6 +3,7 @@ import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Badge, Button, Spinner } from "frappe-ui";
 import PageContainer from "@/components/PageContainer.vue";
+import TaxSummary from "@/components/TaxSummary.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
 import PrintButton from "@/components/PrintButton.vue";
@@ -146,7 +147,10 @@ function money(value: number | null | undefined) {
 					<span class="sm:col-span-2 text-right">Amount</span>
 				</div>
 
-				<div class="divide-y">
+				<div
+					class="divide-y"
+					:class="{ 'max-h-[36rem] overflow-y-auto': quotation.items.length > 20 }"
+				>
 					<div
 						v-for="item in quotation.items"
 						:key="item.name"
@@ -181,12 +185,11 @@ function money(value: number | null | undefined) {
 					</div>
 				</div>
 
-				<div
-					class="flex items-center justify-between border-t bg-surface-gray-1 px-4 py-2 text-base font-medium text-ink-gray-8"
-				>
-					<span>Total</span>
-					<span>{{ money(quotation.grand_total ?? quotation.total) }}</span>
-				</div>
+				<TaxSummary
+					:summary="quotation"
+					:grand-total="quotation.grand_total ?? quotation.total"
+					:currency="quotation.currency"
+				/>
 			</div>
 
 			<div v-if="quotation.terms" class="rounded-6 border p-4">

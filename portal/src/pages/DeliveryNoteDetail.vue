@@ -3,6 +3,7 @@ import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Badge, Button, Spinner } from "frappe-ui";
 import PageContainer from "@/components/PageContainer.vue";
+import TaxSummary from "@/components/TaxSummary.vue";
 import DocumentAddresses from "@/components/DocumentAddresses.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
@@ -191,7 +192,10 @@ watch([customer, () => props.name], load, { immediate: true });
 						<span class="sm:col-span-2 text-right">Amount</span>
 					</div>
 
-					<div class="divide-y">
+					<div
+						class="divide-y"
+						:class="{ 'max-h-[36rem] overflow-y-auto': delivery.items.length > 20 }"
+					>
 						<div
 							v-for="item in delivery.items"
 							:key="item.name"
@@ -226,12 +230,11 @@ watch([customer, () => props.name], load, { immediate: true });
 						</div>
 					</div>
 
-					<div
-						class="flex items-center justify-between border-t bg-surface-gray-1 px-4 py-2 text-base font-medium text-ink-gray-8"
-					>
-						<span>Total</span>
-						<span>{{ money(delivery.grand_total, delivery.currency) }}</span>
-					</div>
+					<TaxSummary
+						:summary="delivery"
+						:grand-total="delivery.grand_total"
+						:currency="delivery.currency"
+					/>
 				</div>
 
 				<dl

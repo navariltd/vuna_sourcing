@@ -144,7 +144,20 @@ interface LineItem {
   amount: number | null;
 }
 
-export interface Quotation {
+export interface TaxLine {
+  label: string;
+  rate: number | null;
+  amount: number;
+  included: boolean;
+}
+
+export interface TaxSummary {
+  net_total: number | null;
+  taxes: TaxLine[];
+  prices_include_tax: boolean;
+}
+
+export interface Quotation extends TaxSummary {
   name: string;
   customer: string;
   branch?: string | null;
@@ -179,7 +192,7 @@ export interface SalesOrderDetailValue {
   value: string | number;
 }
 
-export interface SalesOrder {
+export interface SalesOrder extends TaxSummary {
   name: string;
   customer: string;
   branch?: string | null;
@@ -216,7 +229,7 @@ export interface DeliveryNoteItem extends LineItem {
   sales_order: string | null;
 }
 
-export interface DeliveryNote {
+export interface DeliveryNote extends TaxSummary {
   name: string;
   customer: string;
   branch?: string | null;
@@ -251,7 +264,7 @@ export interface EtimsReceipt {
   verification_url: string | null;
 }
 
-export interface SalesInvoice {
+export interface SalesInvoice extends TaxSummary {
   name: string;
   customer: string;
   branch?: string | null;

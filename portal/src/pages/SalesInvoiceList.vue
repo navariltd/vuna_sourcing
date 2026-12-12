@@ -6,7 +6,7 @@ import PageContainer from "@/components/PageContainer.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import FilterFields from "@/components/FilterFields.vue";
 import { errorText } from "@/data/orders";
-import type { StatusOption } from "@/components/FilterFields.vue";
+import type { StatusOption, ToggleOption } from "@/components/FilterFields.vue";
 import { money, shortDate } from "@/data/purchase";
 import type { PurchasePage } from "@/data/purchase";
 import { SALES_INVOICE_STATUS_THEME, creditNoteList, salesInvoiceList } from "@/data/selling";
@@ -65,13 +65,18 @@ const statusOptions = computed<StatusOption[]>(() => {
 	}));
 });
 
+const toggles = computed<ToggleOption[]>(() =>
+	portal.features.etims_signing ? [{ key: "signed", label: "Signed by KRA eTIMS" }] : []
+);
+
 const filtered = computed(
 	() =>
 		!!(
 			filters.value.search ||
 			filters.value.status ||
 			filters.value.from_date ||
-			filters.value.to_date
+			filters.value.to_date ||
+			filters.value.signed
 		)
 );
 
@@ -88,6 +93,7 @@ function load() {
 		status: filters.value.status || null,
 		from_date: filters.value.from_date || null,
 		to_date: filters.value.to_date || null,
+		signed: portal.features.etims_signing && filters.value.signed ? 1 : 0,
 		credit_notes: props.creditNotes ? 1 : 0,
 		start: 0,
 		limit: pageLength.value,
@@ -185,6 +191,7 @@ function loadMore() {
 				class="mb-4"
 				:statuses="statusOptions"
 				:dates="true"
+				:toggles="toggles"
 				:search-placeholder="copy.search"
 			/>
 

@@ -115,6 +115,7 @@ def get_session() -> dict:
 	from vuna_sourcing.api.transactions.branches import branch_restrictions
 	from vuna_sourcing.api.transactions.credit_limits import credit_limits_enabled
 	from vuna_sourcing.api.transactions.credit_requests import credit_requests_enabled
+	from vuna_sourcing.api.transactions.customer import etims_signing_available
 	from vuna_sourcing.api.transactions.customer_orders import orders_enabled
 	from vuna_sourcing.api.transactions.team import admin_customers, team_management_enabled
 
@@ -150,6 +151,7 @@ def get_session() -> dict:
 			"customer_orders": orders_enabled(),
 			"credit_requests": credit_requests_enabled(),
 			"credit_limits": credit_limits_enabled(),
+			"etims_signing": etims_signing_available(),
 		},
 		"branding": get_portal_branding(),
 		"help_url": help_desk_url(),

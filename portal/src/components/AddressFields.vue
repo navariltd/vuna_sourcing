@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { FormControl } from "frappe-ui";
 import LinkSelect from "@/components/LinkSelect.vue";
+import PortalCustomField from "@/components/PortalCustomField.vue";
+import { portalFields } from "@/data/application";
 import type { ApplicationAddress } from "@/data/application";
 
 const address = defineModel<ApplicationAddress>({ required: true });
@@ -26,5 +28,11 @@ defineProps<{
 		<FormControl v-model="address.state" label="County / state" />
 		<FormControl v-model="address.pincode" label="Postal code" />
 		<LinkSelect v-model="address.country" doctype="Country" label="Country" required />
+		<PortalCustomField
+			v-for="field in portalFields('address')"
+			:key="field.fieldname"
+			v-model="address[field.fieldname]"
+			:field="field"
+		/>
 	</div>
 </template>
