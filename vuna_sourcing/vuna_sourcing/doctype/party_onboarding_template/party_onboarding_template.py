@@ -35,13 +35,13 @@ class PartyOnboardingTemplate(Document):
 		entity_type: DF.Literal[None]
 		is_default: DF.Check
 		party_type: DF.Literal["", "Supplier", "Customer"]
-		payment_terms: DF.Link | None
 		require_registration_number: DF.Check
 		require_tax_id: DF.Check
 		required_documents: DF.Table[PartyOnboardingDocumentRequirement]
 		screening_questions: DF.Table[PartyOnboardingScreeningQuestion]
 		supplier_group: DF.Link | None
 		template_name: DF.Data
+		terms_and_conditions: DF.Link | None
 		territory: DF.Link | None
 	# end: auto-generated types
 

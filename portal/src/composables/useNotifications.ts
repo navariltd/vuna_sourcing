@@ -6,7 +6,8 @@ import { createNotificationsResource, NOTIFICATIONS_CHANGED } from "@/data/notif
 import type { NotificationFeed } from "@/data/notifications";
 import type { ApiResponse } from "@/types/api";
 
-const POLL_MS = 60_000;
+// A safety net only: new RFQs arrive over realtime, and page changes refresh the feed.
+const POLL_MS = 10 * 60_000;
 
 const feed = createNotificationsResource();
 const open = ref(false);

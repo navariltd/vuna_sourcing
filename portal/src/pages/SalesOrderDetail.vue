@@ -3,6 +3,7 @@ import { computed, ref, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Badge, Button, Dialog, ErrorMessage, Spinner, toast } from "frappe-ui";
 import PageContainer from "@/components/PageContainer.vue";
+import TaxSummary from "@/components/TaxSummary.vue";
 import DocumentAddresses from "@/components/DocumentAddresses.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
@@ -279,7 +280,10 @@ async function withdraw() {
 						<span class="sm:col-span-2 text-right">Amount</span>
 					</div>
 
-					<div class="divide-y">
+					<div
+						class="divide-y"
+						:class="{ 'max-h-[36rem] overflow-y-auto': order.items.length > 20 }"
+					>
 						<div
 							v-for="item in order.items"
 							:key="item.name"
@@ -319,12 +323,11 @@ async function withdraw() {
 						</div>
 					</div>
 
-					<div
-						class="flex items-center justify-between border-t bg-surface-gray-1 px-4 py-2 text-base font-medium text-ink-gray-8"
-					>
-						<span>Total</span>
-						<span>{{ money(order.grand_total, order.currency) }}</span>
-					</div>
+					<TaxSummary
+						:summary="order"
+						:grand-total="order.grand_total"
+						:currency="order.currency"
+					/>
 				</div>
 
 				<div v-if="!order.is_draft" class="rounded-6 border p-4">
