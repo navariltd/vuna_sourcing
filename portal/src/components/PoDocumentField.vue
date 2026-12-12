@@ -59,7 +59,7 @@ function onFailed(error: unknown) {
 	<div class="flex flex-col gap-1.5">
 		<div class="flex items-center gap-2">
 			<span class="text-xs text-ink-gray-5">LPO document</span>
-			<Badge v-if="required" theme="amber" size="sm" label="Required to send" />
+			<Badge v-if="required" theme="red" size="sm" label="Required to send" />
 			<span v-else class="text-xs text-ink-gray-5">(optional)</span>
 		</div>
 
@@ -104,7 +104,7 @@ function onFailed(error: unknown) {
 					class="flex w-full items-center gap-2.5 rounded-6 border border-dashed p-2.5 text-left transition-colors focus-visible:outline focus-visible:outline-2 focus-visible:outline-outline-gray-4"
 					:class="
 						required
-							? 'border-outline-amber-4 bg-surface-base hover:bg-surface-amber-1'
+							? 'border-outline-blue-4 bg-surface-base hover:bg-surface-blue-1'
 							: 'border-outline-gray-3 bg-surface-base hover:bg-surface-gray-1'
 					"
 					:disabled="uploading"

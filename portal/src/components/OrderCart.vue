@@ -50,7 +50,10 @@ const orderFieldsNeedAttention = computed(
 );
 
 const detailsNeedAttention = computed(
-	() => addressMissing.value || (draft.needsPoDocument.value && draft.lines.value.length > 0)
+	() =>
+		addressMissing.value ||
+		((draft.needsPoNumber.value || draft.needsPoDocument.value) &&
+			draft.lines.value.length > 0)
 );
 </script>
 
@@ -169,7 +172,7 @@ const detailsNeedAttention = computed(
 				class="flex flex-col gap-4 rounded-8 border p-3"
 				:class="
 					detailsNeedAttention
-						? 'border-outline-amber-3 bg-surface-amber-1'
+						? 'border-outline-blue-3 bg-surface-blue-1'
 						: 'border-outline-gray-2 bg-surface-gray-1'
 				"
 				aria-labelledby="delivery-heading"
@@ -279,7 +282,7 @@ const detailsNeedAttention = computed(
 						</div>
 						<p
 							v-if="addressMissing"
-							class="mt-1.5 text-p-xs font-medium text-ink-amber-7"
+							class="mt-1.5 text-p-xs font-medium text-ink-blue-7"
 							role="alert"
 						>
 							Choose where we should deliver this order.
@@ -311,7 +314,12 @@ const detailsNeedAttention = computed(
 				<FormControl
 					v-model="draft.poNo.value"
 					type="text"
-					label="PO / LPO number (optional)"
+					:label="
+						draft.poRules.value?.number_required
+							? 'PO / LPO number'
+							: 'PO / LPO number (optional)'
+					"
+					:required="draft.poRules.value?.number_required"
 					placeholder="e.g. LPO-2026-0142"
 					maxlength="140"
 				/>
@@ -324,7 +332,7 @@ const detailsNeedAttention = computed(
 				class="flex flex-col gap-4 rounded-8 border p-3"
 				:class="
 					orderFieldsNeedAttention
-						? 'border-outline-amber-3 bg-surface-amber-1'
+						? 'border-outline-blue-3 bg-surface-blue-1'
 						: 'border-outline-gray-2 bg-surface-gray-1'
 				"
 				aria-labelledby="order-fields-heading"
@@ -402,7 +410,7 @@ const detailsNeedAttention = computed(
 			/>
 			<p
 				v-if="nextStep"
-				class="flex items-center justify-center gap-1.5 text-p-xs font-medium text-ink-amber-7"
+				class="flex items-center justify-center gap-1.5 text-p-xs font-medium text-ink-blue-7"
 			>
 				<i class="lucide-info size-3.5" aria-hidden="true" />
 				To send: {{ nextStep.charAt(0).toLowerCase() + nextStep.slice(1) }}.
