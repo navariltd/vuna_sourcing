@@ -117,6 +117,7 @@ def get_session() -> dict:
 	from vuna_sourcing.api.transactions.credit_requests import credit_requests_enabled
 	from vuna_sourcing.api.transactions.customer import etims_signing_available
 	from vuna_sourcing.api.transactions.customer_orders import orders_enabled
+	from vuna_sourcing.api.transactions.payments import payments_enabled, portal_payable_types
 	from vuna_sourcing.api.transactions.team import admin_customers, team_management_enabled
 
 	user = get_current_user()
@@ -152,9 +153,11 @@ def get_session() -> dict:
 			"credit_requests": credit_requests_enabled(),
 			"credit_limits": credit_limits_enabled(),
 			"etims_signing": etims_signing_available(),
+			"payments": payments_enabled(),
 		},
 		"branding": get_portal_branding(),
 		"help_url": help_desk_url(),
+		"payable_documents": portal_payable_types(),
 		"permissions": portal_rights({party["party_type"] for party in parties}, user),
 	}
 

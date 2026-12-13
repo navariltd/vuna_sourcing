@@ -8,7 +8,12 @@ from frappe.permissions import add_permission, update_permission_property
 
 from vuna_sourcing.api.permission import create_portal_user_role
 from vuna_sourcing.api.portal import PARTY_ROLE
-from vuna_sourcing.api.transactions.customer import DELIVERY_NOTE, QUOTATION, SALES_INVOICE, SALES_ORDER
+from vuna_sourcing.api.transactions.customer import (
+	DELIVERY_NOTE,
+	QUOTATION,
+	SALES_INVOICE,
+	SALES_ORDER,
+)
 from vuna_sourcing.api.transactions.rights import CREATE, DELETE, PRINT, READ, WRITE
 from vuna_sourcing.api.transactions.supplier import (
 	PURCHASE_INVOICE,

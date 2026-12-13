@@ -4,13 +4,27 @@
 import frappe
 from frappe import _
 from frappe.model.document import Document
-from frappe.utils import cint, flt
+from frappe.utils import cint, cstr, flt
+from payments.utils import get_payment_gateway_controller
 
 from vuna_sourcing.vuna_sourcing.doctype.sourcing_order_field.sourcing_order_field import (
 	validate_order_fields,
 )
 
 EMAIL_ACCOUNT = "Email Account"
+
+
+def unique_rows(rows: list, field: str) -> list:
+	seen = set()
+	kept = []
+	for row in rows or []:
+		value = row.get(field)
+		if value and value not in seen:
+			seen.add(value)
+			kept.append(row)
+	for idx, row in enumerate(kept, start=1):
+		row.idx = idx
+	return kept
 
 
 class SourcingSettings(Document):
@@ -25,6 +39,12 @@ class SourcingSettings(Document):
 		from vuna_sourcing.vuna_sourcing.doctype.sourcing_order_field.sourcing_order_field import (
 			SourcingOrderField,
 		)
+		from vuna_sourcing.vuna_sourcing.doctype.sourcing_payable_document.sourcing_payable_document import (
+			SourcingPayableDocument,
+		)
+		from vuna_sourcing.vuna_sourcing.doctype.vuna_sourcing_payment_gateway_item.vuna_sourcing_payment_gateway_item import (
+			VunaSourcingPaymentGatewayItem,
+		)
 
 		accept_customer_applications: DF.Check
 		accept_supplier_applications: DF.Check
@@ -34,6 +54,7 @@ class SourcingSettings(Document):
 		allow_customer_team_management: DF.Check
 		allow_opening_before_bids_close: DF.Check
 		allow_opening_below_minimum: DF.Check
+		allow_payments: DF.Check
 		allowed_file_types: DF.Data | None
 		brand_logo: DF.AttachImage | None
 		brand_name: DF.Data | None
@@ -52,6 +73,8 @@ class SourcingSettings(Document):
 		notify_applicant: DF.Check
 		notify_customer_of_credit_decisions: DF.Check
 		notify_reviewers: DF.Check
+		payable_documents: DF.Table[SourcingPayableDocument]
+		payment_gateways: DF.Table[VunaSourcingPaymentGatewayItem]
 		portal_order_fields: DF.Table[SourcingOrderField]
 		registration_mode: DF.Literal["Invitation Only", "Open to Public"]
 		require_branch_for_branch_customers: DF.Check
@@ -73,6 +96,7 @@ class SourcingSettings(Document):
 		self.normalise_allowed_file_types()
 		self.validate_brand_logo()
 		self.validate_notification_email_account()
+		self.validate_payments()
 
 		if not (self.accept_supplier_applications or self.accept_customer_applications):
 			frappe.msgprint(
@@ -94,6 +118,40 @@ class SourcingSettings(Document):
 				),
 				title=_("Not an Outgoing Email Account"),
 			)
+
+	def validate_payments(self):
+		from vuna_sourcing.api.transactions.payments import PAYABLE_DOCTYPES, PHONE_PROMPT_METHOD
+
+		self.set("payable_documents", unique_rows(self.payable_documents, "document_type"))
+		self.set("payment_gateways", unique_rows(self.payment_gateways, "payment_gateway"))
+		for row in self.payment_gateways:
+			row.label = cstr(row.label).strip() or None
+
+		unknown = [
+			row.document_type for row in self.payable_documents if row.document_type not in PAYABLE_DOCTYPES
+		]
+		if unknown:
+			frappe.throw(
+				_("Customers cannot pay {0} on the portal.").format(", ".join(map(frappe.bold, unknown)))
+			)
+
+		if not cint(self.allow_payments):
+			return
+
+		if not self.payable_documents:
+			frappe.throw(_("Add at least one document customers can pay."), title=_("Payments Incomplete"))
+		if not self.payment_gateways:
+			frappe.throw(_("Add at least one payment gateway."), title=_("Payments Incomplete"))
+
+		for row in self.payment_gateways:
+			controller = get_payment_gateway_controller(row.payment_gateway)
+			if not callable(getattr(controller, PHONE_PROMPT_METHOD, None)):
+				frappe.throw(
+					_("{0} cannot send a payment prompt to a phone, so customers cannot use it here.").format(
+						frappe.bold(row.payment_gateway)
+					),
+					title=_("Unsupported Payment Gateway"),
+				)
 
 	def validate_brand_logo(self):
 		self.brand_name = (self.brand_name or "").strip() or None

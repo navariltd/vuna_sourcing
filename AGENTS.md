@@ -56,7 +56,7 @@ A change is not done until the tests for the area you touched pass and `npm run 
 3. **Every portal endpoint returns `ApiResponse`.** Use `ApiResponse.success(message, data)` or `ApiResponse.error(message, data)` and annotate the return type (`-> ApiResponse[dict]`). Use `ApiResponse.error` for an expected business outcome the UI should show inline. Use `frappe.throw(...)` for bad input, and `frappe.throw(..., frappe.PermissionError)` for access failures. Some older endpoints (`get_session`, `get_party`) still return bare dicts. Don't copy them.
 4. **Constants, not string literals,** for doctype names, field names and statuses. Define them once at the top of the owning module (`DOCTYPE = "Credit Note Request"`, `RETURNED = "Returned for Correction"`) and import them.
 5. **Demo and test data use generic businesses and placeholder people** ("Greenfield Traders Ltd", "Prime Supplies Ltd", Jane Doe or John Doe), never real customer accounts or real people's emails.
-6. **Custom fields may link only to doctypes that exist on every site where this app is installed:** Frappe, ERPNext or this app. Install validates every Link on the target doctype. A Link to another app's doctype fails on a fresh site with "Options must be a valid DocType".
+6. **Custom fields may link only to doctypes that exist on every site where this app is installed:** Frappe, ERPNext, Payments (`frappe/payments`, a required app) or this app. Install validates every Link on the target doctype. A Link to another app's doctype fails on a fresh site with "Options must be a valid DocType".
 
 ## Authorization: check on every access
 
