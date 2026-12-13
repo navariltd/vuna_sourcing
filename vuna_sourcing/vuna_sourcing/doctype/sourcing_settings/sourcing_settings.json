@@ -1,6 +1,6 @@
 {
  "actions": [],
- "creation": "2026-09-18 16:00:00",
+ "creation": "2026-12-12 14:20:23.490092",
  "doctype": "DocType",
  "document_type": "Setup",
  "editable_grid": 1,
@@ -17,6 +17,11 @@
   "portal_order_fields",
   "section_credit_limits",
   "show_customer_credit_limits",
+  "section_payments",
+  "allow_payments",
+  "payable_documents",
+  "column_break_payments",
+  "payment_gateways",
   "section_credit_requests",
   "allow_customer_credit_requests",
   "column_break_credit_requests",
@@ -410,7 +415,6 @@
    "label": "Require the LPO Document When a PO Number Is Given"
   },
   {
-   "collapsible": 0,
    "description": "Extra details customers fill in when they order on the portal. First add a custom field to Sales Order (Customize Form), then pick it here. Removing a row stops the portal asking for it; values already on orders stay.",
    "fieldname": "section_order_fields",
    "fieldtype": "Section Break",
@@ -435,12 +439,48 @@
    "fieldname": "show_customer_credit_limits",
    "fieldtype": "Check",
    "label": "Show Credit Limits on the Portal"
+  },
+  {
+   "description": "Customers pay from the portal with a prompt on their phone. They confirm the phone number, which starts as the mobile number of their account's primary contact, and approve the payment on their handset. The money is recorded against the document they paid once the payment gateway confirms it.",
+   "fieldname": "section_payments",
+   "fieldtype": "Section Break",
+   "label": "Payments"
+  },
+  {
+   "default": "0",
+   "description": "Let customers pay the documents listed below from the portal.",
+   "fieldname": "allow_payments",
+   "fieldtype": "Check",
+   "label": "Allow Payments"
+  },
+  {
+   "depends_on": "allow_payments",
+   "description": "Customer lets them pay any amount onto their account from portal Settings, held as an advance until it is matched to an invoice.",
+   "fieldname": "payable_documents",
+   "fieldtype": "Table",
+   "label": "Documents Customers Can Pay",
+   "mandatory_depends_on": "allow_payments",
+   "options": "Sourcing Payable Document"
+  },
+  {
+   "fieldname": "column_break_payments",
+   "fieldtype": "Column Break"
+  },
+  {
+   "depends_on": "allow_payments",
+   "description": "The ways customers can pay. Each gateway must be able to send a payment prompt to a phone, such as M-Pesa.",
+   "fieldname": "payment_gateways",
+   "fieldtype": "Table",
+   "label": "Payment Gateways",
+   "mandatory_depends_on": "allow_payments",
+   "options": "Vuna Sourcing Payment Gateway Item"
   }
  ],
  "index_web_pages_for_search": 1,
  "issingle": 1,
+ "link_display_mode": "Search",
  "links": [],
- "modified": "2026-12-12 11:50:21.165853",
+ "modified": "2026-12-13 15:00:00.000000",
  "modified_by": "Administrator",
  "module": "Vuna Sourcing",
  "name": "Sourcing Settings",

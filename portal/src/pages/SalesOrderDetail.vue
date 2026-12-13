@@ -8,6 +8,7 @@ import DocumentAddresses from "@/components/DocumentAddresses.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
 import PrintButton from "@/components/PrintButton.vue";
+import PayButton from "@/components/PayButton.vue";
 import { money, shortDate } from "@/data/purchase";
 import {
 	DELIVERY_NOTE_STATUS_THEME,
@@ -39,6 +40,17 @@ function load() {
 }
 
 watch([customer, () => props.name], load, { immediate: true });
+
+const UNPAYABLE_ORDER_STATUSES = ["Closed", "Completed", "On Hold"];
+
+const payable = computed(
+	() =>
+		!!order.value &&
+		portal.canPay("Sales Order") &&
+		!order.value.is_draft &&
+		!UNPAYABLE_ORDER_STATUSES.includes(order.value.status) &&
+		order.value.billed < 100
+);
 
 const confirmingWithdraw = ref(false);
 const withdrawing = ref(false);
@@ -84,6 +96,13 @@ async function withdraw() {
 				:theme="SALES_ORDER_STATUS_THEME[order.status] || 'gray'"
 				variant="subtle"
 				:label="order.status"
+			/>
+			<PayButton
+				v-if="payable && customer && order"
+				:customer="customer"
+				document-type="Sales Order"
+				:name="order.name"
+				@paid="load"
 			/>
 			<PrintButton
 				v-if="order && !order.is_draft"

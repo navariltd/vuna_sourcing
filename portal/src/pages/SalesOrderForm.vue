@@ -25,6 +25,7 @@ import {
 } from "frappe-ui";
 import PageContainer from "@/components/PageContainer.vue";
 import EmptyState from "@/components/EmptyState.vue";
+import NoticeBanner from "@/components/NoticeBanner.vue";
 import CategoryList from "@/components/CategoryList.vue";
 import SideSheet from "@/components/SideSheet.vue";
 import OrderItemCard from "@/components/OrderItemCard.vue";
@@ -415,7 +416,7 @@ const title = computed(() => (orderName.value ? `Draft ${orderName.value}` : "Ne
 					<span
 						v-if="lines.length"
 						:key="units"
-						class="cart-count absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-red-6 px-1 text-[11px] font-bold tabular-nums text-ink-base shadow-[0_0_0_2px_var(--surface-base)]"
+						class="cart-count absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-surface-red-6 px-1 text-[11px] font-bold tabular-nums text-ink-base shadow-[0_0_0_2px_var(--surface-base)] dark:bg-surface-red-5 dark:text-ink-gray-9"
 					>
 						{{ lines.length }}
 					</span>
@@ -465,30 +466,22 @@ const title = computed(() => (orderName.value ? `Draft ${orderName.value}` : "Ne
 		<template v-else-if="form">
 			<div ref="pageTop" />
 
-			<div
+			<NoticeBanner
 				v-if="notice"
-				class="mb-5 flex flex-col gap-3 rounded-8 border border-outline-blue-3 bg-surface-blue-1 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
-				role="status"
+				class="mb-5"
+				:title="notice.title"
+				:description="notice.text"
 			>
-				<div class="flex min-w-0 items-start gap-2.5">
-					<i
-						class="lucide-info mt-0.5 size-5 shrink-0 text-ink-blue-7"
-						aria-hidden="true"
+				<template #actions>
+					<Button
+						variant="solid"
+						icon-left="lucide-send"
+						label="Send order"
+						:disabled="!!busy"
+						@click="sendFromNotice"
 					/>
-					<div class="min-w-0">
-						<p class="text-base font-semibold text-ink-gray-9">{{ notice.title }}</p>
-						<p class="mt-0.5 text-p-sm text-ink-gray-7">{{ notice.text }}</p>
-					</div>
-				</div>
-				<Button
-					class="shrink-0"
-					variant="solid"
-					icon-left="lucide-send"
-					label="Send order"
-					:disabled="!!busy"
-					@click="sendFromNotice"
-				/>
-			</div>
+				</template>
+			</NoticeBanner>
 
 			<section
 				v-if="companies.length > 1 && !company"
