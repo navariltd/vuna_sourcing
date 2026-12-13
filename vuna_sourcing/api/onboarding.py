@@ -10,7 +10,18 @@ from frappe.utils.pdf import get_pdf
 
 from vuna_sourcing.api.portal import get_current_user
 from vuna_sourcing.api.response import ApiResponse
+from vuna_sourcing.api.transactions.common import safe_html
 from vuna_sourcing.dynamic_fields import choices_of
+from vuna_sourcing.portal_fields import (
+	ADDRESS_DOCTYPE,
+	CONTACT_DOCTYPE,
+	REQUEST_DOCTYPE,
+	check_link_values,
+	describe_portal_fields,
+	link_options,
+	portal_fieldnames,
+	portal_fields,
+)
 from vuna_sourcing.utils import CUSTOMER, PARTY_TYPES, get_open_party_types, tax_id_formats
 from vuna_sourcing.vuna_sourcing.doctype.party_onboarding_request.party_onboarding_request import (
 	DOCTYPE,
@@ -66,8 +77,6 @@ DOCUMENT_FIELDS = (
 	"expiry_date",
 )
 
-LINK_OPTION_DOCTYPES = ("Country",)
-
 SCREENING_QUESTION_DOCTYPE = "Party Onboarding Screening Question"
 MAX_SCREENING_ANSWERS = 200
 
@@ -101,10 +110,22 @@ def is_editable(doc) -> bool:
 	return doc.docstatus == 0 or is_correction(doc)
 
 
+def applicant_fields() -> tuple[str, ...]:
+	return APPLICANT_FIELDS + portal_fieldnames(REQUEST_DOCTYPE)
+
+
+def contact_fields() -> tuple[str, ...]:
+	return CONTACT_FIELDS + portal_fieldnames(CONTACT_DOCTYPE)
+
+
+def address_fields() -> tuple[str, ...]:
+	return ADDRESS_FIELDS + portal_fieldnames(ADDRESS_DOCTYPE)
+
+
 def apply_applicant_values(doc, values: dict):
 	check_party_type_is_open(doc, values.get("party_type"))
 
-	for field in APPLICANT_FIELDS:
+	for field in applicant_fields():
 		if field in values:
 			doc.set(field, values.get(field))
 
@@ -112,14 +133,31 @@ def apply_applicant_values(doc, values: dict):
 		check_is_own_upload(doc, doc.company_logo)
 
 	if "contacts" in values:
-		_replace_rows(doc, "contacts", values.get("contacts"), CONTACT_FIELDS)
+		_replace_rows(doc, "contacts", values.get("contacts"), contact_fields())
 	if "addresses" in values:
-		_replace_rows(doc, "addresses", values.get("addresses"), ADDRESS_FIELDS)
+		_replace_rows(doc, "addresses", values.get("addresses"), address_fields())
 
 	shape_contacts_and_addresses(doc)
 
 	_apply_documents(doc, values.get("documents"))
 	_apply_screening_answers(doc, values.get("screening"))
+
+	check_custom_links(doc)
+	keep_internal_fields(doc)
+
+
+def check_custom_links(doc):
+	check_link_values(doc, portal_fields(REQUEST_DOCTYPE))
+	for table, doctype in (("contacts", CONTACT_DOCTYPE), ("addresses", ADDRESS_DOCTYPE)):
+		fields = portal_fields(doctype)
+		for row in doc.get(table):
+			check_link_values(row, fields)
+
+
+def keep_internal_fields(doc):
+	"""Frappe's own permlevel guard, which ignore_permissions skips: any field above
+	permlevel 0 goes back to its saved (or default) value."""
+	doc.reset_values_if_no_permlevel_access([0], doc.meta.get_high_permlevel_fields())
 
 
 def _apply_screening_answers(doc, answers):
@@ -285,16 +323,13 @@ def get_onboarding_types() -> list[dict]:
 @frappe.whitelist()
 def get_link_options(doctype: str, search: str | None = None) -> list[dict]:
 	get_current_user()
+	return link_options(doctype, search)
 
-	if doctype not in LINK_OPTION_DOCTYPES:
-		frappe.throw(_("That cannot be looked up from the portal."), frappe.PermissionError)
 
-	filters = {}
-	if search:
-		filters["name"] = ("like", f"%{search}%")
-
-	names = frappe.get_all(doctype, filters=filters, pluck="name", order_by="name asc", limit=50)
-	return [{"label": name, "value": name} for name in names]
+@frappe.whitelist()
+def get_application_fields() -> dict[str, list[dict]]:
+	get_current_user()
+	return describe_portal_fields()
 
 
 @frappe.whitelist()
@@ -370,9 +405,11 @@ def get_application(name: str | None = None) -> dict | None:
 		"entity_type": doc.entity_type,
 		"can_edit": is_editable(doc),
 		"is_correction": is_correction(doc),
-		**{field: doc.get(field) for field in APPLICANT_FIELDS},
-		"contacts": [{field: row.get(field) for field in ("idx", *CONTACT_FIELDS)} for row in doc.contacts],
-		"addresses": [{field: row.get(field) for field in ("idx", *ADDRESS_FIELDS)} for row in doc.addresses],
+		**{field: doc.get(field) for field in applicant_fields()},
+		"contacts": [{field: row.get(field) for field in ("idx", *contact_fields())} for row in doc.contacts],
+		"addresses": [
+			{field: row.get(field) for field in ("idx", *address_fields())} for row in doc.addresses
+		],
 		"documents": [
 			{
 				"idx": row.idx,
@@ -391,7 +428,41 @@ def get_application(name: str | None = None) -> dict | None:
 			for row in doc.required_documents
 		],
 		"screening": screening_view(doc),
+		"terms": terms_view(doc),
 	}
+
+
+def terms_view(doc) -> dict | None:
+	if not doc.terms_and_conditions:
+		return None
+	return {
+		"name": doc.terms_and_conditions,
+		"title": frappe.db.get_value("Terms and Conditions", doc.terms_and_conditions, "title")
+		or doc.terms_and_conditions,
+		"accepted": bool(doc.terms_accepted),
+		"accepted_on": doc.terms_accepted_on,
+	}
+
+
+@frappe.whitelist()
+def get_application_terms(name: str) -> dict:
+	get_current_user()
+	doc = get_own_application(name)
+	if not doc.terms_and_conditions:
+		frappe.throw(_("This application has no terms and conditions."), frappe.DoesNotExistError)
+
+	terms = frappe.db.get_value(
+		"Terms and Conditions", doc.terms_and_conditions, ["title", "terms"], as_dict=True
+	)
+	return {"title": terms.title or doc.terms_and_conditions, "html": safe_html(terms.terms)}
+
+
+@frappe.whitelist(methods=["POST"])
+def accept_application_terms(name: str) -> dict:
+	get_current_user()
+	doc = get_own_application(name, for_write=True)
+	doc.accept_terms()
+	return get_application(doc.name)
 
 
 def attached_files(doc) -> dict[str, dict]:
@@ -522,6 +593,9 @@ def submit_application(name: str) -> dict:
 		)
 
 	doc.flags.ignore_permissions = True
+	# Desk-only mandatory fields are the reviewer's to fill; get_outstanding_details checks
+	# what the applicant owes, and approve() checks everything.
+	doc.flags.ignore_mandatory = True
 	doc.submit()
 	return get_application(doc.name)
 
@@ -668,6 +742,7 @@ def application_html(doc) -> str:
 		("Registration no", doc.registration_number),
 		("Country", doc.country),
 		("Website", doc.website),
+		*((df.label, doc.get(df.fieldname)) for df in portal_fields(REQUEST_DOCTYPE)),
 	]
 	return frappe.get_template(APPLICATION_TEMPLATE).render(
 		{

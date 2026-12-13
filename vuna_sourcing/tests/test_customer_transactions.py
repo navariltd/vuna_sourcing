@@ -8,7 +8,9 @@ from frappe.tests import IntegrationTestCase
 from frappe.utils import add_days, nowdate
 from frappe.www.printview import validate_print_permission
 
+from vuna_sourcing.api.portal import get_session
 from vuna_sourcing.api.transactions.customer import (
+	ETIMS_LEDGER,
 	etims_receipt,
 	get_account_statement,
 	get_dashboard,
@@ -482,3 +484,58 @@ class TestCustomerTransactions(SourcingFixtures, IntegrationTestCase):
 		with self.set_user(user):
 			self.assertEqual(self.invoice_names(status="Unpaid", from_date=add_days(nowdate(), -1)), set())
 			self.assertRaises(frappe.PermissionError, get_sales_invoices, customer=theirs, status="Unpaid")
+
+	def kra_ledger(self, invoice, signed=True):
+		"""What the eTIMS app writes once KRA answers; inserted raw, as the app's own validations
+		need a live KRA connection."""
+		frappe.get_doc(
+			{
+				"doctype": ETIMS_LEDGER,
+				"name": frappe.generate_hash(length=12),
+				"company": invoice.company,
+				"sales_invoice": invoice.name,
+				"type": "Sales Invoice",
+				"is_signed": 1 if signed else 0,
+			}
+		).db_insert()
+
+	def test_the_portal_offers_the_signed_filter_when_an_etims_ledger_exists(self):
+		_, user = self.make_customer()
+		with self.set_user(user):
+			features = get_session()["features"]
+
+		self.assertEqual(features["etims_signing"], bool(frappe.db.exists("DocType", ETIMS_LEDGER)))
+
+	def test_invoices_can_be_filtered_to_those_kra_signed(self):
+		"""Signed means a signed eTIMS ledger entry, not a QR link someone typed onto the invoice."""
+		if not frappe.db.exists("DocType", ETIMS_LEDGER):
+			self.skipTest("No eTIMS app on this site")
+
+		mine, user = self.make_customer()
+		signed = self.invoice(self.make_order(mine))
+		pending = self.invoice(self.make_order(mine))
+		typed_in = self.invoice(self.make_order(mine))
+		self.kra_ledger(signed)
+		self.kra_ledger(pending, signed=False)
+		frappe.db.set_value(
+			"Sales Invoice", typed_in.name, "etims_qr_code_url", "https://etims.kra.go.ke/receipt?x=1"
+		)
+
+		with self.set_user(user):
+			page = get_sales_invoices(customer=mine, signed=1)
+			everything = self.invoice_names(customer=mine)
+
+		self.assertEqual([row["name"] for row in page["rows"]], [signed.name])
+		self.assertEqual(page["counts"], {"Unpaid": 1}, "counts follow the filter")
+		self.assertEqual(everything, {signed.name, pending.name, typed_in.name})
+
+	def test_the_signed_filter_never_widens_what_a_customer_sees(self):
+		if not frappe.db.exists("DocType", ETIMS_LEDGER):
+			self.skipTest("No eTIMS app on this site")
+
+		mine, user = self.make_customer()
+		theirs, _ = self.make_customer()
+		self.kra_ledger(self.invoice(self.make_order(theirs)))
+
+		with self.set_user(user):
+			self.assertEqual(get_sales_invoices(customer=mine, signed=1)["rows"], [])

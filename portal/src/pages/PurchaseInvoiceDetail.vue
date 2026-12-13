@@ -3,6 +3,7 @@ import { computed, watch } from "vue";
 import { useRouter } from "vue-router";
 import { Badge, Button, Spinner } from "frappe-ui";
 import PageContainer from "@/components/PageContainer.vue";
+import TaxSummary from "@/components/TaxSummary.vue";
 import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
 import ReturnNotes from "@/components/ReturnNotes.vue";
@@ -180,7 +181,10 @@ watch([supplier, () => props.name], load, { immediate: true });
 					<span class="sm:col-span-2 text-right">Amount</span>
 				</div>
 
-				<div class="divide-y">
+				<div
+					class="divide-y"
+					:class="{ 'max-h-[36rem] overflow-y-auto': invoice.items.length > 20 }"
+				>
 					<div
 						v-for="item in invoice.items"
 						:key="item.name"
@@ -212,12 +216,11 @@ watch([supplier, () => props.name], load, { immediate: true });
 					</div>
 				</div>
 
-				<div
-					class="flex items-center justify-between border-t bg-surface-gray-1 px-4 py-2 text-base font-medium text-ink-gray-8"
-				>
-					<span>Total</span>
-					<span>{{ money(invoice.grand_total, invoice.currency) }}</span>
-				</div>
+				<TaxSummary
+					:summary="invoice"
+					:grand-total="invoice.grand_total"
+					:currency="invoice.currency"
+				/>
 			</div>
 
 			<ReturnNotes

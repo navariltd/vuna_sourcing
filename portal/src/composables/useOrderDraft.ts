@@ -278,6 +278,7 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
   });
 
   const poRules = computed(() => form.value?.po_document ?? null);
+  const needsPoNumber = computed(() => !!poRules.value?.number_required && !poNo.value.trim());
   const needsPoDocument = computed(
     () => !!poRules.value?.required && !!poNo.value.trim() && !poDocument.value,
   );
@@ -294,6 +295,7 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
       toSave: true,
     },
     { label: "Choose the company you are ordering from", done: !!company.value, toSave: true },
+    { label: "Enter your PO / LPO number", done: !needsPoNumber.value, toSave: false },
     { label: "Attach your LPO document", done: !needsPoDocument.value, toSave: false },
     ...missingFields.value.map((field) => ({
       label: `Fill in ${field.label}`,
@@ -417,6 +419,7 @@ export function useOrderDraft(customer: Ref<string | null>, name: Ref<string | u
     poNo,
     poDocument,
     poRules,
+    needsPoNumber,
     needsPoDocument,
     fields,
     details,

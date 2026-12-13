@@ -9,6 +9,7 @@ from frappe.utils import escape_html, get_link_to_form, getdate, now_datetime, t
 
 from vuna_sourcing.api.transactions.branches import ACCOUNT_ADMIN_FIELD
 from vuna_sourcing.dynamic_fields import choices_of, clean_value, is_blank
+from vuna_sourcing.portal_fields import custom_values_for, is_empty, missing_portal_fields
 from vuna_sourcing.utils import (
 	CUSTOMER,
 	SUPPLIER,
@@ -75,6 +76,9 @@ class PartyOnboardingRequest(Document):
 		screening_answers: DF.Table[PartyOnboardingScreeningAnswer]
 		supplier_group: DF.Link | None
 		tax_id: DF.Data | None
+		terms_accepted: DF.Check
+		terms_accepted_on: DF.Datetime | None
+		terms_and_conditions: DF.Link | None
 		territory: DF.Link | None
 		website: DF.Data | None
 	# end: auto-generated types
@@ -98,6 +102,7 @@ class PartyOnboardingRequest(Document):
 		self.sync_screening_from_template()
 		self.clean_screening_answers()
 		self.apply_template_defaults()
+		self.sync_terms()
 		self.normalise_contacts_and_addresses()
 		self.validate_tax_id()
 		self.validate_required_details()
@@ -275,7 +280,6 @@ class PartyOnboardingRequest(Document):
 		if template:
 			self.entity_type = template.entity_type
 			fill("default_currency", template.default_currency)
-			fill("payment_terms", template.payment_terms)
 
 		if self.party_type == SUPPLIER:
 			fill("supplier_group", template and template.supplier_group, settings.default_supplier_group)
@@ -285,6 +289,28 @@ class PartyOnboardingRequest(Document):
 			fill("customer_group", template and template.customer_group, settings.default_customer_group)
 			fill("territory", template and template.territory, settings.default_territory)
 			self.supplier_group = None
+
+	def sync_terms(self):
+		"""The terms come from the onboarding type. While the request is a draft, a change of
+		type (or of the type's terms) brings new terms, which must be accepted afresh."""
+		if self.docstatus != 0:
+			return
+
+		terms = self.template.terms_and_conditions if self.template else None
+		if terms != self.terms_and_conditions:
+			self.terms_and_conditions = terms
+			self.terms_accepted = 0
+			self.terms_accepted_on = None
+
+	def accept_terms(self):
+		if not self.terms_and_conditions:
+			frappe.throw(_("This application has no terms and conditions to accept."))
+
+		self.db_set({"terms_accepted": 1, "terms_accepted_on": now_datetime()})
+		self.add_comment(
+			"Info",
+			_("Accepted the terms and conditions: {0}").format(frappe.bold(self.terms_and_conditions)),
+		)
 
 	def normalise_contacts_and_addresses(self):
 		for row in self.contacts:
@@ -389,6 +415,11 @@ class PartyOnboardingRequest(Document):
 
 		if self.party_type == CUSTOMER and not any(row.is_shipping_address for row in self.addresses):
 			always.append(_("A delivery address"))
+
+		always.extend(missing_portal_fields(self))
+
+		if self.terms_and_conditions and not self.terms_accepted:
+			always.append(_("Read and accept the terms and conditions"))
 
 		return always, by_type
 
@@ -521,14 +552,14 @@ class PartyOnboardingRequest(Document):
 			if fieldname == "tax_id":
 				existing = frappe.db.get_value(spec.doctype, {"tax_id": value}, "name")
 				if existing and existing != self.party:
-					frappe.throw(
+					self.throw_duplicate(
+						label,
 						_("{0} {1} already belongs to {2} {3}.").format(
 							label,
 							frappe.bold(value),
 							_(spec.doctype).lower(),
 							get_link_to_form(spec.doctype, existing),
 						),
-						title=_("Already Registered"),
 					)
 
 			request = frappe.qb.DocType(DOCTYPE)
@@ -544,21 +575,51 @@ class PartyOnboardingRequest(Document):
 				.run(pluck=True)
 			)
 			if duplicate:
-				frappe.throw(
+				self.throw_duplicate(
+					label,
 					_("{0} {1} is already on {2} onboarding request {3}.").format(
 						label,
 						frappe.bold(value),
 						_(self.party_type).lower(),
 						get_link_to_form(DOCTYPE, duplicate[0]),
 					),
-					title=_("Duplicate Request"),
 				)
+
+	@staticmethod
+	def throw_duplicate(label: str, details: str):
+		"""Staff see which record holds the number; applicants must not learn who does."""
+		if frappe.get_cached_value("User", frappe.session.user, "user_type") == "System User":
+			frappe.throw(details, title=_("Already Registered"))
+
+		frappe.throw(
+			_(
+				"This {0} may already be in use. Check it, or contact us if you think this is a mistake."
+			).format(label.lower()),
+			title=_("Already Registered"),
+		)
+
+	def validate_desk_only_mandatory(self):
+		"""The portal submits without Frappe's mandatory check so that mandatory fields above
+		permlevel 0, which applicants never see, do not block them. The reviewer fills those."""
+		missing = [
+			_(df.label) for df in self.meta.get_high_permlevel_fields() if df.reqd and is_empty(self, df)
+		]
+		if missing:
+			frappe.throw(
+				_("Fill these in before approving:")
+				+ "<br><ul><li>"
+				+ "</li><li>".join(missing)
+				+ "</li></ul>",
+				frappe.MandatoryError,
+				title=_("Missing Details"),
+			)
 
 	@frappe.whitelist()
 	def approve(self, remarks: str | None = None):
 		self.check_reviewer()
 		self.validate_review_state()
 		self.validate_mandatory_documents()
+		self.validate_desk_only_mandatory()
 
 		settings = get_settings()
 
@@ -671,6 +732,7 @@ class PartyOnboardingRequest(Document):
 		validate_entity_type(self.party_type, self.entity_type, self.meta.get_label("entity_type"))
 
 		party = frappe.new_doc(self.spec.doctype)
+		party.update(custom_values_for(self, self.spec.doctype))
 		party.update(self.get_party_values())
 		party.insert(ignore_permissions=True)
 		return party
@@ -705,6 +767,7 @@ class PartyOnboardingRequest(Document):
 
 			contact = frappe.get_doc(
 				{
+					**custom_values_for(row, "Contact"),
 					"doctype": "Contact",
 					"first_name": row.first_name,
 					"last_name": row.last_name,
@@ -739,6 +802,7 @@ class PartyOnboardingRequest(Document):
 
 			address = frappe.get_doc(
 				{
+					**custom_values_for(row, "Address"),
 					"doctype": "Address",
 					"address_title": self.party_name,
 					"address_type": row.address_type or "Billing",

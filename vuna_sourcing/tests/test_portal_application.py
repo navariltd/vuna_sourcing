@@ -754,10 +754,9 @@ class TestPortalApplication(ApplicationFixtures):
 		self.assertEqual(set(countries[0]), {"label", "value"})
 
 	def test_link_lookups_refuse_any_doctype_off_the_allowlist(self):
-		"""get_all here skips permissions, so the allowlist is the only thing between a caller and any table."""
+		"""Off the allowlist, only doctypes the applicant's roles may already select from."""
 		with self.set_user(self.make_applicant()):
 			for asked in (
-				"User",
 				"Sales Invoice",
 				"Party Onboarding Request",
 				"Party Onboarding Template",
@@ -1213,3 +1212,52 @@ class TestScreeningQuestions(ApplicationFixtures):
 			{"question": "Pick one", "field_type": "Multiple Choice", "options": "Only"},
 		)
 		self.assertRaisesRegex(frappe.ValidationError, "at least 2 choices", template.save)
+
+
+class TestDuplicateRegistrationPrivacy(ApplicationFixtures):
+	def existing_supplier(self):
+		return frappe.get_doc(
+			{
+				"doctype": "Supplier",
+				"supplier_name": "_Portal Secret Holder " + frappe.generate_hash(length=6),
+				"supplier_group": leaf("Supplier Group"),
+				"tax_id": "P" + "".join(random.choices("0123456789", k=9)) + "X",
+			}
+		).insert()
+
+	def test_an_applicant_is_not_told_who_holds_the_tax_number(self):
+		supplier = self.existing_supplier()
+
+		with self.set_user(self.make_applicant()):
+			with self.assertRaises(frappe.ValidationError) as caught:
+				save_application({**self.base_values(), "tax_id": supplier.tax_id})
+
+		self.assertIn("may already be in use", str(caught.exception))
+		self.assertNotIn(supplier.name, str(caught.exception))
+
+	def test_an_applicant_is_not_told_which_request_holds_the_tax_number(self):
+		first = self.complete(self.make_applicant())
+
+		with self.set_user(self.make_applicant()):
+			with self.assertRaises(frappe.ValidationError) as caught:
+				save_application({**self.base_values(), "tax_id": first["tax_id"]})
+
+		self.assertIn("may already be in use", str(caught.exception))
+		self.assertNotIn(first["name"], str(caught.exception))
+
+	def test_staff_still_see_which_record_holds_it(self):
+		supplier = self.existing_supplier()
+		request = frappe.get_doc(
+			{
+				"doctype": REQUEST,
+				"party_type": "Supplier",
+				"onboarding_template": SUPPLIER_TEMPLATE,
+				"party_name": "Desk Entry",
+				"tax_id": supplier.tax_id,
+			}
+		)
+
+		with self.assertRaises(frappe.ValidationError) as caught:
+			request.insert()
+
+		self.assertIn(supplier.name, str(caught.exception))

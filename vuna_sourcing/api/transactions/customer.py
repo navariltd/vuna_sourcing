@@ -35,6 +35,7 @@ from vuna_sourcing.api.transactions.common import (
 	statement_page,
 	status_counts,
 	submitted_parents,
+	tax_summary,
 )
 from vuna_sourcing.api.transactions.credit_requests import invoice_credit_state
 from vuna_sourcing.api.transactions.customer_orders import (
@@ -254,6 +255,7 @@ def get_quotation(name: str, customer: str | None = None) -> dict:
 		"total": doc.total,
 		"total_taxes": doc.total_taxes_and_charges,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"addresses": addresses_of(doc),
 		"terms": safe_html(doc.terms),
 		"items": [line_item(item) for item in doc.items],
@@ -369,6 +371,7 @@ def get_sales_order(name: str, customer: str | None = None) -> dict:
 		"currency": doc.currency,
 		"total": doc.total,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"delivered": flt(doc.per_delivered, 1),
 		"billed": flt(doc.per_billed, 1),
 		"addresses": addresses_of(doc),
@@ -458,6 +461,7 @@ def get_delivery_note(name: str, customer: str | None = None) -> dict:
 		"currency": doc.currency,
 		"total": doc.total,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"billed": flt(doc.per_billed, 1),
 		"transporter_name": doc.transporter_name,
 		"lr_no": doc.lr_no,
@@ -499,6 +503,7 @@ def get_sales_invoices(
 	status: str | None = None,
 	from_date: str | None = None,
 	to_date: str | None = None,
+	signed: bool = False,
 	start: int = 0,
 	limit: int = 20,
 ) -> dict:
@@ -536,6 +541,9 @@ def get_sales_invoices(
 		}
 		for invoice in invoices
 	]
+	if cint(signed):
+		kra_signed = signed_invoices([row["name"] for row in rows])
+		rows = [row for row in rows if row["name"] in kra_signed]
 	counts = dict(Counter(row["status"] for row in rows))
 
 	return page_of(
@@ -554,6 +562,29 @@ def web_url(value: str | None) -> str | None:
 def file_url(value: str | None) -> str | None:
 	value = (value or "").strip()
 	return value if value.startswith(LOCAL_FILE_PREFIXES) else web_url(value)
+
+
+ETIMS_LEDGER = "eTIMS Sales Ledger Entry"
+
+
+def etims_signing_available() -> bool:
+	if not frappe.db.exists("DocType", ETIMS_LEDGER):
+		return False
+	meta = frappe.get_meta(ETIMS_LEDGER)
+	return meta.has_field("sales_invoice") and meta.has_field("is_signed")
+
+
+def signed_invoices(names: list[str]) -> set[str]:
+	# The ledger, not the invoice: sent_to_etims is set even when KRA has not signed.
+	if not names or not etims_signing_available():
+		return set()
+	return set(
+		frappe.get_all(
+			ETIMS_LEDGER,
+			filters={"sales_invoice": ("in", names), "is_signed": 1},
+			pluck="sales_invoice",
+		)
+	)
 
 
 def etims_receipt(doc) -> dict | None:
@@ -588,6 +619,7 @@ def get_sales_invoice(name: str, customer: str | None = None) -> dict:
 		"total": doc.total,
 		"total_taxes": doc.total_taxes_and_charges,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"outstanding_amount": doc.outstanding_amount,
 		"addresses": addresses_of(doc),
 		"terms": safe_html(doc.terms),

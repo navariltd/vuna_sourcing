@@ -1,3 +1,4 @@
+import type { TaxSummary } from "@/data/selling";
 import { createResource } from "frappe-ui";
 import type { BadgeTheme } from "@/data/application";
 
@@ -53,7 +54,7 @@ export interface SupplierQuotationItem {
   rfq: string | null;
 }
 
-export interface SupplierQuotation {
+export interface SupplierQuotation extends TaxSummary {
   name: string;
   supplier: string;
   status: SupplierQuotationStatus;

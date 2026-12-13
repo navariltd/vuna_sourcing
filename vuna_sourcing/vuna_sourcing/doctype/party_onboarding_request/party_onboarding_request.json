@@ -40,6 +40,11 @@
   "screening_tab",
   "screening_answers",
   "review_tab",
+  "section_terms",
+  "terms_and_conditions",
+  "column_break_terms",
+  "terms_accepted",
+  "terms_accepted_on",
   "section_review",
   "reviewed_by",
   "reviewed_on",
@@ -65,7 +70,7 @@
    "set_only_once": 1
   },
   {
-   "description": "Supplier — we buy from them. Customer — they buy from us. Decides what is asked and what approval creates.",
+   "description": "Supplier \u2014 we buy from them. Customer \u2014 they buy from us. Decides what is asked and what approval creates.",
    "fieldname": "party_type",
    "fieldtype": "Select",
    "in_list_view": 1,
@@ -85,7 +90,7 @@
    "reqd": 1
   },
   {
-   "description": "Company, Individual or Partnership — carried onto the Supplier or Customer on approval.",
+   "description": "Company, Individual or Partnership \u2014 carried onto the Supplier or Customer on approval.",
    "fetch_from": "onboarding_template.entity_type",
    "fieldname": "entity_type",
    "fieldtype": "Select",
@@ -215,7 +220,7 @@
    "label": "Contacts & Addresses"
   },
   {
-   "description": "One primary contact. Tick Billing on whoever handles invoices — without one, the primary contact does both.",
+   "description": "One primary contact. Tick Billing on whoever handles invoices \u2014 without one, the primary contact does both.",
    "fieldname": "section_contacts",
    "fieldtype": "Section Break",
    "label": "Contacts"
@@ -266,6 +271,37 @@
    "fieldname": "review_tab",
    "fieldtype": "Tab Break",
    "label": "Review"
+  },
+  {
+   "fieldname": "section_terms",
+   "fieldtype": "Section Break",
+   "label": "Terms and Conditions"
+  },
+  {
+   "description": "From the onboarding type. Changing the type clears the acceptance.",
+   "fieldname": "terms_and_conditions",
+   "fieldtype": "Link",
+   "label": "Terms and Conditions",
+   "options": "Terms and Conditions",
+   "read_only": 1
+  },
+  {
+   "fieldname": "column_break_terms",
+   "fieldtype": "Column Break"
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "terms_accepted",
+   "fieldtype": "Check",
+   "label": "Accepted by Applicant",
+   "read_only": 1
+  },
+  {
+   "allow_on_submit": 1,
+   "fieldname": "terms_accepted_on",
+   "fieldtype": "Datetime",
+   "label": "Accepted On",
+   "read_only": 1
   },
   {
    "fieldname": "section_review",
@@ -329,8 +365,9 @@
  ],
  "index_web_pages_for_search": 1,
  "is_submittable": 1,
+ "link_display_mode": "Search",
  "links": [],
- "modified": "2026-11-16 09:00:00.000000",
+ "modified": "2026-12-12 10:41:22.829480",
  "modified_by": "Administrator",
  "module": "Vuna Sourcing",
  "name": "Party Onboarding Request",
