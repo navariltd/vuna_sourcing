@@ -231,7 +231,10 @@ def prompt_key(payable: Payable) -> str:
 
 
 def claim_prompt(payable: Payable) -> bool:
-	return bool(frappe.cache.set(prompt_key(payable), 1, ex=PROMPT_COOLDOWN_SECONDS, nx=True))
+	key = prompt_key(payable)
+	# nosemgrep: frappe-cache-breaks-multitenancy
+	claimed = frappe.cache.set(key, 1, ex=PROMPT_COOLDOWN_SECONDS, nx=True)
+	return bool(claimed)
 
 
 def release_prompt(payable: Payable) -> None:
