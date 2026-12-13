@@ -4,6 +4,7 @@ import { createResource } from "frappe-ui";
 
 import { PARTY_TYPES } from "@/data/parties";
 import type { PartyType } from "@/data/parties";
+import type { PayableDocumentType } from "@/data/payments";
 
 export type { PartyType };
 
@@ -68,6 +69,7 @@ export interface PortalFeatures {
   credit_requests: boolean;
   credit_limits: boolean;
   etims_signing: boolean;
+  payments: boolean;
 }
 
 export type PortalFeature = keyof PortalFeatures;
@@ -104,6 +106,7 @@ export interface PortalSession {
   features: PortalFeatures;
   branding: PortalBranding;
   help_url: string | null;
+  payable_documents: PayableDocumentType[];
   permissions: PortalPermissions;
 }
 
@@ -244,6 +247,7 @@ export const usePortalStore = defineStore("portal", () => {
         credit_requests: false,
         credit_limits: false,
         etims_signing: false,
+        payments: false,
       },
   );
 
@@ -253,6 +257,14 @@ export const usePortalStore = defineStore("portal", () => {
   );
 
   const helpUrl = computed<string | null>(() => session.data?.help_url ?? null);
+
+  const payableDocuments = computed<PayableDocumentType[]>(() =>
+    features.value.payments ? (session.data?.payable_documents ?? []) : [],
+  );
+
+  function canPay(documentType: PayableDocumentType) {
+    return payableDocuments.value.includes(documentType);
+  }
 
   const permissions = computed<PortalPermissions>(
     () => session.data?.permissions ?? {},
@@ -349,6 +361,8 @@ export const usePortalStore = defineStore("portal", () => {
     features,
     branding,
     helpUrl,
+    payableDocuments,
+    canPay,
     permissions,
     can,
   };
