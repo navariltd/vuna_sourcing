@@ -15,6 +15,7 @@ import { ThemeSwitcher } from "frappe-ui/experimental";
 import ProfileSettings from "@/components/ProfileSettings.vue";
 import TeamSettings from "@/components/TeamSettings.vue";
 import CreditSettings from "@/components/CreditSettings.vue";
+import PaymentSettings from "@/components/PaymentSettings.vue";
 import HelpSettings from "@/components/HelpSettings.vue";
 import { useCreditStatus } from "@/composables/useCreditStatus";
 import { usePortalSettings } from "@/composables/usePortalSettings";
@@ -28,6 +29,10 @@ const portal = usePortalStore();
 
 const { tab } = usePortalSettings();
 const credit = useCreditStatus();
+
+const canPayAccount = computed(
+	() => portal.activeParty?.party_type === "Customer" && portal.canPay("Customer")
+);
 
 const tabs = computed(() => [
 	{ value: "profile", label: "Profile", icon: "lucide-user", hint: "Your details and accounts" },
@@ -48,6 +53,16 @@ const tabs = computed(() => [
 					label: "Credit",
 					icon: "lucide-wallet",
 					hint: "Your credit limit and what you owe",
+				},
+		  ]
+		: []),
+	...(canPayAccount.value
+		? [
+				{
+					value: "payments",
+					label: "Payments",
+					icon: "lucide-smartphone",
+					hint: "Pay onto your account by phone",
 				},
 		  ]
 		: []),
@@ -86,6 +101,11 @@ watch(
 		if (!enabled && mobileSection.value === "credit") mobileSection.value = null;
 	}
 );
+
+watch(canPayAccount, (canPay) => {
+	if (!canPay && tab.value === "payments") tab.value = "profile";
+	if (!canPay && mobileSection.value === "payments") mobileSection.value = null;
+});
 
 watch(
 	() => portal.helpUrl,
@@ -150,6 +170,7 @@ watch(
 				<ProfileSettings v-if="mobileSection === 'profile'" />
 				<TeamSettings v-else-if="mobileSection === 'team'" />
 				<CreditSettings v-else-if="mobileSection === 'credit'" />
+				<PaymentSettings v-else-if="mobileSection === 'payments'" />
 				<HelpSettings v-else-if="mobileSection === 'help'" />
 				<div v-else class="flex flex-col gap-2">
 					<p class="text-p-sm text-ink-gray-6">
@@ -170,7 +191,7 @@ watch(
 				</SettingsNavItem>
 			</SettingsNavGroup>
 			<SettingsNavGroup
-				v-if="portal.canManageTeam || credit.enabled.value"
+				v-if="portal.canManageTeam || credit.enabled.value || canPayAccount"
 				:label="portal.activeParty?.title || 'Company'"
 			>
 				<SettingsNavItem v-if="portal.canManageTeam" :value="'team'" icon="lucide-users">
@@ -182,6 +203,9 @@ watch(
 					icon="lucide-wallet"
 				>
 					Credit
+				</SettingsNavItem>
+				<SettingsNavItem v-if="canPayAccount" :value="'payments'" icon="lucide-smartphone">
+					Payments
 				</SettingsNavItem>
 			</SettingsNavGroup>
 			<SettingsNavGroup v-if="portal.helpUrl" label="Support">
@@ -216,6 +240,17 @@ watch(
 				/>
 				<SettingsBody>
 					<CreditSettings />
+				</SettingsBody>
+			</SettingsPanel>
+
+			<SettingsPanel v-if="canPayAccount" :value="'payments'">
+				<SettingsHeader
+					class="mb-2"
+					title="Payments"
+					description="Pay onto your account with a prompt on your phone."
+				/>
+				<SettingsBody>
+					<PaymentSettings />
 				</SettingsBody>
 			</SettingsPanel>
 

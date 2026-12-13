@@ -9,6 +9,7 @@ import EmptyState from "@/components/EmptyState.vue";
 import RichText from "@/components/RichText.vue";
 import ReturnNotes from "@/components/ReturnNotes.vue";
 import PrintButton from "@/components/PrintButton.vue";
+import PayButton from "@/components/PayButton.vue";
 import { money, shortDate } from "@/data/purchase";
 import { SALES_INVOICE_STATUS_THEME, createSalesInvoiceResource } from "@/data/selling";
 import type { SalesInvoice } from "@/data/selling";
@@ -35,6 +36,14 @@ function load() {
 }
 
 watch([customer, () => props.name], load, { immediate: true });
+
+const payable = computed(
+	() =>
+		!!invoice.value &&
+		portal.canPay("Sales Invoice") &&
+		!invoice.value.is_return &&
+		(invoice.value.outstanding_amount ?? 0) > 0
+);
 </script>
 
 <template>
@@ -56,6 +65,15 @@ watch([customer, () => props.name], load, { immediate: true });
 				:theme="SALES_INVOICE_STATUS_THEME[invoice.status] || 'gray'"
 				variant="subtle"
 				:label="invoice.status"
+			/>
+			<PayButton
+				v-if="payable && customer && invoice"
+				:customer="customer"
+				document-type="Sales Invoice"
+				:name="invoice.name"
+				:amount="invoice.outstanding_amount"
+				:currency="invoice.currency"
+				@paid="load"
 			/>
 			<PrintButton
 				v-if="invoice"

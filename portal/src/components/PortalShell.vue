@@ -2,7 +2,6 @@
 import { computed, h, onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import {
-	Alert,
 	Avatar,
 	Badge,
 	BottomSheet,
@@ -40,6 +39,7 @@ import PortalSearch from "@/components/PortalSearch.vue";
 import NotificationsPanel from "@/components/NotificationsPanel.vue";
 import NotificationList from "@/components/NotificationList.vue";
 import AccountDisabled from "@/components/AccountDisabled.vue";
+import NoticeBanner from "@/components/NoticeBanner.vue";
 import SideSheet from "@/components/SideSheet.vue";
 import { useNotificationFeed, useNotifications } from "@/composables/useNotifications";
 import { badgeCount } from "@/data/notifications";
@@ -71,6 +71,7 @@ const holdNotice = computed(() => {
 			: `${party.title} is on hold`;
 	return {
 		title,
+		icon: party.status === "Frozen" ? "lucide-snowflake" : "lucide-circle-pause",
 		description:
 			"You can view your documents, but you cannot make changes for now. Please contact us.",
 	};
@@ -442,10 +443,10 @@ function runAccountAction(action: () => void) {
 
 		<AccountDisabled v-if="showDisabled" />
 		<div v-else class="relative overflow-x-clip">
-			<Alert
+			<NoticeBanner
 				v-if="holdNotice"
 				class="mx-4 mt-3"
-				theme="amber"
+				:icon="holdNotice.icon"
 				:title="holdNotice.title"
 				:description="holdNotice.description"
 			/>
@@ -683,10 +684,10 @@ function runAccountAction(action: () => void) {
 
 		<AccountDisabled v-if="showDisabled" />
 		<template v-else>
-			<Alert
+			<NoticeBanner
 				v-if="holdNotice"
 				class="mx-5 mt-4"
-				theme="amber"
+				:icon="holdNotice.icon"
 				:title="holdNotice.title"
 				:description="holdNotice.description"
 			/>
