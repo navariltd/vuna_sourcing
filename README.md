@@ -72,6 +72,10 @@ Every bid is saved in an **RFQ Bid Log** that no one can edit or delete. The log
 4. To ask for a lower price, open **Credit Note Request → New request**, choose the invoice, enter the new price or a percentage off for each item, and give a reason.
 
 
+### Custom Fields on the Application
+
+Custom fields at permission level 0 on **Party Onboarding Request** (Party Details section), **Party Onboarding Contact** or **Party Onboarding Address** are shown to and editable by applicants on the portal. Set permission level 1 to keep a field internal.
+
 ## Under the Hood
 
 * [**Frappe Framework**](https://github.com/frappe/frappe) - backend, database, authentication, permissions, realtime updates and API layer.

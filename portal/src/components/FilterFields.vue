@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from "vue";
-import { Button, FormControl, TextInput, debounce } from "frappe-ui";
+import { Button, Checkbox, FormControl, TextInput, debounce } from "frappe-ui";
+
+export interface ToggleOption {
+	key: string;
+	label: string;
+}
 
 export interface StatusOption {
 	label: string;
@@ -13,6 +18,7 @@ const props = defineProps<{
 	statuses: StatusOption[];
 	dates?: boolean;
 	searchPlaceholder?: string;
+	toggles?: ToggleOption[];
 }>();
 
 const emit = defineEmits<{ "update:modelValue": [value: Record<string, string>] }>();
@@ -106,6 +112,18 @@ function clearAll() {
 				@update:model-value="set('to_date', String($event ?? ''))"
 			/>
 		</template>
+
+		<label
+			v-for="toggle in toggles ?? []"
+			:key="toggle.key"
+			class="col-span-2 flex h-8 cursor-pointer items-center gap-2 sm:col-span-1"
+		>
+			<Checkbox
+				:model-value="modelValue[toggle.key] === '1'"
+				@update:model-value="set(toggle.key, $event ? '1' : '')"
+			/>
+			<span class="text-base text-ink-gray-7">{{ toggle.label }}</span>
+		</label>
 
 		<Button
 			v-if="anySet"

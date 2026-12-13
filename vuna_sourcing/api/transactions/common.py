@@ -164,6 +164,40 @@ def line_item(item, **extra) -> dict:
 	}
 
 
+def tax_label(row, company: str | None) -> str:
+	"""'VAT 16%' from ERPNext's 'VAT @ 16.0' or 'VAT - ABC' descriptions."""
+	name = (row.description or "").split("@")[0].strip()
+	abbr = frappe.get_cached_value("Company", company, "abbr") if company else None
+	if abbr and name.endswith(f" - {abbr}"):
+		name = name[: -len(f" - {abbr}")].strip()
+	name = name or _("Tax")
+
+	rate = flt(row.rate)
+	return f"{name} {rate:g}%" if rate and row.charge_type != "Actual" else name
+
+
+def tax_summary(doc) -> dict:
+	taxes = [
+		{
+			"label": tax_label(row, doc.company),
+			"rate": flt(row.rate) or None,
+			# Purchase taxes may be deducted (withholding) rather than added.
+			"amount": flt(row.tax_amount_after_discount_amount)
+			* (-1 if row.get("add_deduct_tax") == "Deduct" else 1),
+			"included": bool(row.included_in_print_rate),
+		}
+		for row in doc.get("taxes") or []
+		# Valuation-only purchase taxes never reach the total.
+		if flt(row.tax_amount_after_discount_amount) and row.get("category") != "Valuation"
+	]
+	return {
+		# Total less tax, so the rows always add up to the total, whatever discounts applied.
+		"net_total": flt(doc.grand_total) - sum(tax["amount"] for tax in taxes),
+		"taxes": taxes,
+		"prices_include_tax": any(tax["included"] for tax in taxes),
+	}
+
+
 STATEMENT_FIELDS = (
 	"voucher_type",
 	"voucher_no",

@@ -467,12 +467,12 @@ const title = computed(() => (orderName.value ? `Draft ${orderName.value}` : "Ne
 
 			<div
 				v-if="notice"
-				class="mb-5 flex flex-col gap-3 rounded-8 border border-outline-amber-3 bg-surface-amber-1 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
+				class="mb-5 flex flex-col gap-3 rounded-8 border border-outline-blue-3 bg-surface-blue-1 p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4"
 				role="status"
 			>
 				<div class="flex min-w-0 items-start gap-2.5">
 					<i
-						class="lucide-triangle-alert mt-0.5 size-5 shrink-0 text-ink-amber-7"
+						class="lucide-info mt-0.5 size-5 shrink-0 text-ink-blue-7"
 						aria-hidden="true"
 					/>
 					<div class="min-w-0">
@@ -562,7 +562,7 @@ const title = computed(() => (orderName.value ? `Draft ${orderName.value}` : "Ne
 					<Alert
 						v-if="movedFrom"
 						class="mb-3"
-						theme="amber"
+						theme="blue"
 						:title="`You can no longer order from ${movedFrom}`"
 						:description="
 							company

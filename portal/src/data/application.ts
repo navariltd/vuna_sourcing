@@ -20,7 +20,64 @@ export interface RequiredDocument {
   idx?: number;
 }
 
-export interface ApplicationContact {
+export type PortalFieldType =
+  | "Data"
+  | "Small Text"
+  | "Text"
+  | "Long Text"
+  | "Select"
+  | "Int"
+  | "Float"
+  | "Currency"
+  | "Percent"
+  | "Date"
+  | "Check"
+  | "Link";
+
+export type PortalFieldValue = string | number | null | undefined;
+
+export interface PortalField {
+  fieldname: string;
+  label: string;
+  fieldtype: PortalFieldType;
+  /** Select: the choices. Link: the doctype. */
+  options: string[] | string | null;
+  reqd: boolean;
+  description: string | null;
+  length: number | null;
+}
+
+export interface PortalFields {
+  application: PortalField[];
+  contact: PortalField[];
+  address: PortalField[];
+}
+
+export type CustomValues = { [fieldname: string]: PortalFieldValue };
+
+export const applicationFields = createResource({
+  url: "vuna_sourcing.api.onboarding.get_application_fields",
+  auto: false,
+  cache: "vuna-sourcing:application-fields",
+});
+
+export function portalFields(where: keyof PortalFields): PortalField[] {
+  return ((applicationFields.data as PortalFields | undefined)?.[where] ?? []) as PortalField[];
+}
+
+export function missingPortalFields(
+  record: CustomValues | null | undefined,
+  where: keyof PortalFields,
+  prefix = "",
+): string[] {
+  if (!record) return [];
+  return portalFields(where)
+    .filter((field) => field.reqd && field.fieldtype !== "Check")
+    .filter((field) => !String(record?.[field.fieldname] ?? "").trim())
+    .map((field) => (prefix ? `${prefix}: ${field.label}` : field.label));
+}
+
+export interface ApplicationContact extends CustomValues {
   first_name: string | null;
   last_name: string | null;
   designation: string | null;
@@ -30,7 +87,7 @@ export interface ApplicationContact {
   is_billing_contact: number;
 }
 
-export interface ApplicationAddress {
+export interface ApplicationAddress extends CustomValues {
   address_type: string;
   address_line1: string | null;
   address_line2: string | null;
@@ -93,8 +150,34 @@ export interface Application {
   addresses: ApplicationAddress[];
   documents: RequiredDocument[];
   screening: ScreeningAnswer[];
+  terms: ApplicationTerms | null;
   can_edit: boolean;
   is_correction: boolean;
+}
+
+export interface ApplicationTerms {
+  name: string;
+  title: string;
+  accepted: boolean;
+  accepted_on: string | null;
+}
+
+export interface TermsText {
+  title: string;
+  html: string | null;
+}
+
+export function fetchApplicationTerms(name: string): Promise<TermsText> {
+  return createResource({
+    url: "vuna_sourcing.api.onboarding.get_application_terms",
+  }).fetch({ name });
+}
+
+export function acceptApplicationTerms(name: string): Promise<Application> {
+  return createResource({
+    url: "vuna_sourcing.api.onboarding.accept_application_terms",
+    method: "POST",
+  }).submit({ name });
 }
 
 export interface ApplicationProgress {
