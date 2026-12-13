@@ -132,7 +132,9 @@ class SourcingSettings(Document):
 		]
 		if unknown:
 			frappe.throw(
-				_("Customers cannot pay {0} on the portal.").format(", ".join(map(frappe.bold, unknown)))
+				_("Customers cannot pay {0} on the portal.").format(
+					", ".join(frappe.bold(document_type) for document_type in unknown)
+				)
 			)
 
 		if not cint(self.allow_payments):
