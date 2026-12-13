@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { FormControl } from "frappe-ui";
+import PortalCustomField from "@/components/PortalCustomField.vue";
+import { portalFields } from "@/data/application";
 import type { ApplicationContact } from "@/data/application";
 
 const contact = defineModel<ApplicationContact>({ required: true });
@@ -41,6 +43,13 @@ defineProps<{
 			v-if="full"
 			v-model="contact.designation"
 			label="Designation"
+			:disabled="disabled"
+		/>
+		<PortalCustomField
+			v-for="field in portalFields('contact')"
+			:key="field.fieldname"
+			v-model="contact[field.fieldname]"
+			:field="field"
 			:disabled="disabled"
 		/>
 	</div>

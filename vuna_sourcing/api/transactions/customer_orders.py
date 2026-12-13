@@ -62,6 +62,10 @@ def orders_enabled() -> bool:
 	return bool(cint(frappe.db.get_single_value("Sourcing Settings", "allow_customer_sales_orders")))
 
 
+def po_number_required() -> bool:
+	return bool(cint(frappe.db.get_single_value("Sourcing Settings", "require_po_number")))
+
+
 def po_document_required() -> bool:
 	return bool(cint(frappe.db.get_single_value("Sourcing Settings", "require_po_document")))
 
@@ -461,6 +465,11 @@ def ensure_order_details(doc) -> None:
 		frappe.throw(_("Fill in {0} before sending the order.").format(", ".join(missing)))
 
 
+def ensure_po_number(doc) -> None:
+	if po_number_required() and not cstr(doc.po_no).strip():
+		frappe.throw(_("Enter your PO / LPO number before sending the order."), frappe.MandatoryError)
+
+
 def ensure_po_document(doc) -> None:
 	if po_document_required() and doc.po_no and not doc.get(PO_DOCUMENT_FIELD):
 		frappe.throw(
@@ -644,6 +653,7 @@ def write_order(doc, status: str) -> None:
 		doc.owner = frappe.session.user
 
 	if status == ORDER_SUBMITTED:
+		ensure_po_number(doc)
 		ensure_po_document(doc)
 		ensure_order_details(doc)
 
@@ -751,6 +761,7 @@ def po_document_rules() -> dict:
 	max_size = flt(frappe.get_cached_doc("Sourcing Settings").get_upload_rules(None)["max_file_size_mb"])
 	return {
 		"required": po_document_required(),
+		"number_required": po_number_required(),
 		"file_types": list(PO_DOCUMENT_TYPES),
 		"max_file_size_mb": max_size or None,
 	}

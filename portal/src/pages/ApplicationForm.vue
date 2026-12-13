@@ -24,17 +24,22 @@ import DocumentRequirementRow from "@/components/DocumentRequirementRow.vue";
 import DynamicField from "@/components/DynamicField.vue";
 import LinkSelect from "@/components/LinkSelect.vue";
 import PageContainer from "@/components/PageContainer.vue";
+import PortalCustomField from "@/components/PortalCustomField.vue";
+import TermsDialog from "@/components/TermsDialog.vue";
 import { useIsMobile } from "@/composables/useViewport";
 import {
+	applicationFields,
 	blankAddress,
 	blankContact,
 	createApplicationResource,
 	documentProblems,
 	fetchProgress,
 	localToday,
+	missingPortalFields,
 	myApplications,
 	normaliseTaxId,
 	onboardingTypes,
+	portalFields,
 	resubmitApplication,
 	saveApplication,
 	screeningField,
@@ -49,6 +54,7 @@ import type {
 	ApplicationAddress,
 	ApplicationContact,
 	ApplicationProgress,
+	CustomValues,
 	OnboardingType,
 	RequiredDocument,
 	ScreeningAnswer,
@@ -70,6 +76,7 @@ const submitting = ref(false);
 const loadError = ref<string | null>(null);
 
 const form = reactive<Partial<Application>>({});
+const customValues = form as unknown as CustomValues;
 const contacts = ref<ApplicationContact[]>([]);
 const addresses = ref<ApplicationAddress[]>([]);
 const documents = ref<RequiredDocument[]>([]);
@@ -260,6 +267,7 @@ function copyBillingToDelivery() {
 	const to = deliveryAddress.value;
 	if (!from || !to) return;
 	for (const field of ADDRESS_LINES) to[field] = from[field];
+	for (const { fieldname } of portalFields("address")) to[fieldname] = from[fieldname];
 }
 
 function hydrate(data: Application | null) {
@@ -307,6 +315,7 @@ const unfinished = computed<ApplicationRow | null>(() => {
 
 onMounted(async () => {
 	taxIdFormats.fetch();
+	applicationFields.fetch();
 	try {
 		await onboardingTypes.fetch();
 		const name = (route.query.name as string) || null;
@@ -339,6 +348,21 @@ onMounted(async () => {
 			error?.messages?.[0] || error?.message || "Could not load the application.";
 	}
 });
+
+const terms = computed(() => application.data?.terms ?? null);
+const termsOpen = ref(false);
+
+watch(
+	() => currentStep.value.key,
+	(key) => {
+		if (key === "review" && terms.value && !terms.value.accepted) termsOpen.value = true;
+	}
+);
+
+function termsAccepted(updated: Application) {
+	application.data = updated;
+	refreshProgress();
+}
 
 async function refreshProgress() {
 	if (!application.data?.name) return;
@@ -395,6 +419,7 @@ const stepIssues = computed<string[]>(() => {
 			if (taxError.value) missing.push(taxError.value);
 			if (type?.require_registration_number && blank(form.registration_number))
 				missing.push("Company registration number");
+			missing.push(...missingPortalFields(customValues, "application"));
 			break;
 
 		case "people": {
@@ -409,11 +434,16 @@ const stepIssues = computed<string[]>(() => {
 				if (blank(billingContact.value.email_id))
 					missing.push("Billing contact email address");
 			}
+			missing.push(...missingPortalFields(primary, "contact", "Primary contact"));
+			missing.push(
+				...missingPortalFields(billingContact.value, "contact", "Billing contact")
+			);
 			addresses.value.forEach((address) => {
 				const where = address.is_primary_address ? "Billing address" : "Delivery address";
 				if (blank(address.address_line1)) missing.push(`${where}: address line 1`);
 				if (blank(address.city)) missing.push(`${where}: city / town`);
 				if (blank(address.country)) missing.push(`${where}: country`);
+				missing.push(...missingPortalFields(address, "address", where));
 			});
 			if (copy.value?.asksForDelivery && !deliveryAddress.value)
 				missing.push("A delivery address");
@@ -913,6 +943,12 @@ const title = computed(() => {
 							label="Company registration number"
 							:required="!!selectedType?.require_registration_number"
 						/>
+						<PortalCustomField
+							v-for="field in portalFields('application')"
+							:key="field.fieldname"
+							v-model="customValues[field.fieldname]"
+							:field="field"
+						/>
 					</div>
 				</section>
 
@@ -1057,6 +1093,47 @@ const title = computed(() => {
 				</section>
 
 				<section v-else class="space-y-4">
+					<div
+						v-if="terms"
+						class="flex flex-wrap items-center justify-between gap-3 rounded-6 border p-4"
+					>
+						<div class="flex items-start gap-3">
+							<span
+								class="mt-0.5 size-4"
+								:class="
+									terms.accepted
+										? 'lucide-circle-check text-ink-green-3'
+										: 'lucide-file-text text-ink-gray-6'
+								"
+							/>
+							<div>
+								<p class="text-base font-medium text-ink-gray-8">
+									{{ terms.title }}
+								</p>
+								<p class="text-p-sm text-ink-gray-6">
+									{{
+										terms.accepted
+											? "You have read and accepted these terms."
+											: "Read and accept these terms before you submit."
+									}}
+								</p>
+							</div>
+						</div>
+						<Button
+							:variant="terms.accepted ? 'subtle' : 'solid'"
+							:label="terms.accepted ? 'View terms' : 'Read and accept'"
+							@click="termsOpen = true"
+						/>
+					</div>
+					<TermsDialog
+						v-if="terms && application.data"
+						:key="terms.name"
+						v-model:open="termsOpen"
+						:application="application.data.name"
+						:accepted="terms.accepted"
+						@accepted="termsAccepted"
+					/>
+
 					<div
 						v-if="progress && !progress.can_submit"
 						class="rounded-6 border border-outline-amber-2 bg-surface-amber-1 p-4"

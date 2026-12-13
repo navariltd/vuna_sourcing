@@ -18,7 +18,7 @@
   "customer_group",
   "territory",
   "default_currency",
-  "payment_terms",
+  "terms_and_conditions",
   "is_default",
   "section_description",
   "description",
@@ -99,10 +99,11 @@
    "options": "Currency"
   },
   {
-   "fieldname": "payment_terms",
+   "description": "Applicants read and accept these before they can submit.",
+   "fieldname": "terms_and_conditions",
    "fieldtype": "Link",
-   "label": "Payment Terms",
-   "options": "Payment Terms Template"
+   "label": "Terms and Conditions",
+   "options": "Terms and Conditions"
   },
   {
    "default": "0",
@@ -168,13 +169,14 @@
   }
  ],
  "index_web_pages_for_search": 1,
+ "link_display_mode": "Search",
  "links": [
   {
    "link_doctype": "Party Onboarding Request",
    "link_fieldname": "onboarding_template"
   }
  ],
- "modified": "2026-11-16 11:19:31.556504",
+ "modified": "2026-12-12 10:41:22.829480",
  "modified_by": "Administrator",
  "module": "Vuna Sourcing",
  "name": "Party Onboarding Template",

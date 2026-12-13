@@ -1,3 +1,4 @@
+import type { TaxSummary } from "@/data/selling";
 import { createResource } from "frappe-ui";
 import type { BadgeTheme } from "@/data/application";
 
@@ -115,7 +116,7 @@ export interface PurchaseOrderItem {
   required_by: string | null;
 }
 
-export interface PurchaseOrder {
+export interface PurchaseOrder extends TaxSummary {
   name: string;
   supplier: string;
   status: string;
@@ -143,7 +144,7 @@ export interface PurchaseInvoiceItem {
   purchase_order: string | null;
 }
 
-export interface PurchaseInvoice {
+export interface PurchaseInvoice extends TaxSummary {
   name: string;
   supplier: string;
   status: string;

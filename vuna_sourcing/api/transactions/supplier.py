@@ -40,6 +40,7 @@ from vuna_sourcing.api.transactions.common import (
 	safe_html,
 	statement_page,
 	status_counts,
+	tax_summary,
 )
 from vuna_sourcing.api.transactions.rights import CREATE, READ, WRITE, can, require
 from vuna_sourcing.utils import SUPPLIER
@@ -700,6 +701,7 @@ def get_supplier_quotation(name: str, supplier: str | None = None) -> dict:
 		"currency": doc.currency,
 		"total": doc.total,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"terms": safe_html(doc.terms),
 		"rfq": next((item["rfq"] for item in items if item["rfq"]), None),
 		"items": items,
@@ -764,6 +766,7 @@ def get_purchase_order(name: str, supplier: str | None = None) -> dict:
 		"currency": doc.currency,
 		"total": doc.total,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"received": flt(doc.per_received, 1),
 		"billed": flt(doc.per_billed, 1),
 		"terms": safe_html(doc.terms),
@@ -848,6 +851,7 @@ def get_purchase_invoice(name: str, supplier: str | None = None) -> dict:
 		"currency": doc.currency,
 		"total": doc.total,
 		"grand_total": doc.grand_total,
+		**tax_summary(doc),
 		"outstanding_amount": doc.outstanding_amount,
 		"on_hold": bool(doc.on_hold),
 		"hold_reason": doc.hold_comment if doc.on_hold else None,
