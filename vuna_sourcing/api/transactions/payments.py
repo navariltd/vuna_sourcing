@@ -37,6 +37,7 @@ DOCUMENTS_FIELD = "payable_documents"
 CONTACT = "Contact"
 USER = "User"
 PHONE_PROMPT_METHOD = "request_for_payment"
+CURRENCY_CHECK_METHOD = "validate_transaction_currency"
 UNPAYABLE_ORDER_STATUSES = ("Closed", "Completed", "On Hold")
 PHONE_INPUT_LENGTH = 20
 KENYAN_MOBILE = re.compile(r"254[17]\d{8}")
@@ -255,7 +256,9 @@ def phone_prompt_controller(payment_gateway: str, currency: str | None):
 	if not callable(getattr(controller, PHONE_PROMPT_METHOD, None)):
 		gateway_unavailable()
 
-	controller.validate_transaction_currency(currency)
+	validate_currency = getattr(controller, CURRENCY_CHECK_METHOD, None)
+	if callable(validate_currency):
+		validate_currency(currency)
 	return controller
 
 
