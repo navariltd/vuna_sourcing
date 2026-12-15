@@ -120,7 +120,7 @@ class SourcingSettings(Document):
 			)
 
 	def validate_payments(self):
-		from vuna_sourcing.api.transactions.payments import PAYABLE_DOCTYPES, PHONE_PROMPT_METHOD
+		from vuna_sourcing.api.transactions.payments import PAYABLE_DOCTYPES, PAYMENT_URL_METHOD
 
 		self.set("payable_documents", unique_rows(self.payable_documents, "document_type"))
 		self.set("payment_gateways", unique_rows(self.payment_gateways, "payment_gateway"))
@@ -147,9 +147,9 @@ class SourcingSettings(Document):
 
 		for row in self.payment_gateways:
 			controller = get_payment_gateway_controller(row.payment_gateway)
-			if not callable(getattr(controller, PHONE_PROMPT_METHOD, None)):
+			if not callable(getattr(controller, PAYMENT_URL_METHOD, None)):
 				frappe.throw(
-					_("{0} cannot send a payment prompt to a phone, so customers cannot use it here.").format(
+					_("{0} cannot give customers a payment page, so it cannot be offered here.").format(
 						frappe.bold(row.payment_gateway)
 					),
 					title=_("Unsupported Payment Gateway"),

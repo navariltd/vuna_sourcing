@@ -102,7 +102,6 @@ async function withdraw() {
 				:customer="customer"
 				document-type="Sales Order"
 				:name="order.name"
-				@paid="load"
 			/>
 			<PrintButton
 				v-if="order && !order.is_draft"
