@@ -13,23 +13,16 @@ export interface PaymentOptions {
   name: string;
   currency: string | null;
   amount_due: number | null;
+  amount_editable: boolean;
   payable: boolean;
   reason: string | null;
-  phone_number: string | null;
   gateways: PaymentGatewayOption[];
 }
 
-export interface PaymentPrompt {
-  phone_number: string;
+export interface PaymentLink {
+  url: string;
   amount: number;
   currency: string | null;
-  tracking: string | null;
-}
-
-export type PaymentState = "waiting" | "paid" | "failed" | "untracked";
-
-export interface PaymentStatus {
-  state: PaymentState;
 }
 
 export interface PaymentRequest {
@@ -37,21 +30,14 @@ export interface PaymentRequest {
   document_type: PayableDocumentType;
   name: string | null;
   gateway: string;
-  phone_number: string;
   amount: number | null;
 }
 
 export const PAYMENT_EXPLAINER = {
   title: "How paying from the portal works",
   description:
-    "Choose how to pay, check the phone number and amount, then tap Pay. You get a prompt on that phone: enter your PIN to approve it. The payment shows here once it is confirmed, usually within a minute.",
+    "Choose how to pay and tap Pay. We open a secure payment page where you finish paying, for example by entering your M-Pesa PIN. When you are done, you come back here and the payment shows once it is confirmed.",
 };
-
-export const PAY_BUTTON_CLASS =
-  "dark:bg-surface-green-4 dark:text-ink-gray-9 dark:hover:bg-surface-green-5 dark:active:bg-surface-green-6";
-
-export const PAYMENT_WAIT_SECONDS = 120;
-export const PAYMENT_CHECK_SECONDS = 4;
 
 export const ACCOUNT_PAYMENT_EXPLAINER = {
   title: "Paying onto your account",
@@ -60,10 +46,6 @@ export const ACCOUNT_PAYMENT_EXPLAINER = {
 };
 
 const PAYMENTS = "vuna_sourcing.api.transactions.payments";
-
-export function localPhone(phone: string | null) {
-  return phone?.startsWith("254") ? `0${phone.slice(3)}` : phone || "";
-}
 
 export function fetchPaymentOptions(
   customer: string,
@@ -77,10 +59,6 @@ export function fetchPaymentOptions(
   });
 }
 
-export function requestPayment(payload: PaymentRequest): Promise<ApiResponse<PaymentPrompt>> {
+export function requestPayment(payload: PaymentRequest): Promise<ApiResponse<PaymentLink>> {
   return createResource({ url: `${PAYMENTS}.request_payment`, method: "POST" }).submit(payload);
-}
-
-export function fetchPaymentStatus(tracking: string): Promise<ApiResponse<PaymentStatus>> {
-  return createResource({ url: `${PAYMENTS}.get_payment_status` }).fetch({ tracking });
 }

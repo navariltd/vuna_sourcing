@@ -5,14 +5,15 @@ import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from urllib.parse import quote
 
 import frappe
 from frappe import _
-from frappe.model.document import Document
 from frappe.rate_limiter import rate_limit
 from frappe.utils import cint, cstr, flt, fmt_money
 from payments.utils import get_payment_gateway_controller
 
+from vuna_sourcing.api.permission import PORTAL_HOME_PAGE
 from vuna_sourcing.api.portal import get_current_user
 from vuna_sourcing.api.response import ApiResponse
 from vuna_sourcing.api.transactions.account_status import (
@@ -36,25 +37,14 @@ GATEWAYS_FIELD = "payment_gateways"
 DOCUMENTS_FIELD = "payable_documents"
 CONTACT = "Contact"
 USER = "User"
-PHONE_PROMPT_METHOD = "request_for_payment"
+PAYMENT_URL_METHOD = "get_payment_url"
 CURRENCY_CHECK_METHOD = "validate_transaction_currency"
 UNPAYABLE_ORDER_STATUSES = ("Closed", "Completed", "On Hold")
 PHONE_INPUT_LENGTH = 20
 KENYAN_MOBILE = re.compile(r"254[17]\d{8}")
-PROMPT_COOLDOWN_SECONDS = 60
-PROMPTS_PER_USER_PER_MINUTE = 5
-STATUS_CHECKS_PER_USER_PER_MINUTE = 40
-TRACKING_SECONDS = 15 * 60
-TRACKING_TOKEN_LENGTH = 24
-PROMPT_STATUS_FIELD = "status"
-PROMPT_AMOUNT_FIELD = "amount"
-PROMPT_REASON_FIELD = "result_description"
-PAID_STATUSES = ("Completed",)
-FAILED_STATUSES = ("Failed", "Cancelled", "Expired")
-PAID = "paid"
-FAILED = "failed"
-WAITING = "waiting"
-UNTRACKED = "untracked"
+LINKS_PER_USER_PER_MINUTE = 5
+PORTAL_BASE = "/" + PORTAL_HOME_PAGE
+RETURN_ROUTES = {SALES_INVOICE: "/sales-invoices", SALES_ORDER: "/sales-orders"}
 
 
 @dataclass
@@ -178,6 +168,7 @@ PAYABLES: dict[str, Callable[[str, str | None], Payable]] = {
 	CUSTOMER: account_payable,
 }
 PAYABLE_DOCTYPES = tuple(PAYABLES)
+FULL_AMOUNT_DOCTYPES = frozenset({SALES_INVOICE})
 
 
 def find_payable(customer: str | None, document_type: str, name: str | None) -> Payable:
@@ -206,7 +197,14 @@ def primary_mobile(customer: str) -> str | None:
 	return mobile or kenyan_mobile(frappe.db.get_value(USER, frappe.session.user, "mobile_no"))
 
 
+def amount_editable(payable: Payable) -> bool:
+	return payable.document_type not in FULL_AMOUNT_DOCTYPES
+
+
 def requested_amount(payable: Payable, amount: float | str | None) -> float:
+	if not amount_editable(payable):
+		return payable.amount_due
+
 	if amount in (None, ""):
 		if payable.amount_due is None:
 			frappe.throw(_("Enter the amount you want to pay."))
@@ -227,33 +225,18 @@ def requested_amount(payable: Payable, amount: float | str | None) -> float:
 	return value
 
 
-def prompt_key(payable: Payable) -> str:
-	return frappe.cache.make_key(f"vuna_sourcing:payment_prompt:{payable.document_type}:{payable.name}")
-
-
-def claim_prompt(payable: Payable) -> bool:
-	key = prompt_key(payable)
-	# nosemgrep: frappe-cache-breaks-multitenancy
-	claimed = frappe.cache.set(key, 1, ex=PROMPT_COOLDOWN_SECONDS, nx=True)
-	return bool(claimed)
-
-
-def release_prompt(payable: Payable) -> None:
-	frappe.cache.delete(prompt_key(payable))
-
-
 def gateway_unavailable():
 	frappe.throw(_("This way to pay is not available right now. Choose another or contact us."))
 
 
-def phone_prompt_controller(payment_gateway: str, currency: str | None):
+def payment_link_controller(payment_gateway: str, currency: str | None):
 	try:
 		controller = get_payment_gateway_controller(payment_gateway)
 	except frappe.ValidationError:
 		frappe.log_error(title=f"Portal payments: gateway {payment_gateway} is not set up")
 		gateway_unavailable()
 
-	if not callable(getattr(controller, PHONE_PROMPT_METHOD, None)):
+	if not callable(getattr(controller, PAYMENT_URL_METHOD, None)):
 		gateway_unavailable()
 
 	validate_currency = getattr(controller, CURRENCY_CHECK_METHOD, None)
@@ -262,94 +245,30 @@ def phone_prompt_controller(payment_gateway: str, currency: str | None):
 	return controller
 
 
-def prompt_arguments(payable: Payable, payment_gateway: str, phone: str, amount: float) -> dict:
+def return_path(payable: Payable) -> str:
+	route = RETURN_ROUTES.get(payable.document_type)
+	if route is None:
+		return PORTAL_BASE
+	return f"{PORTAL_BASE}{route}/{quote(payable.name, safe='')}"
+
+
+def payment_link_arguments(payable: Payable, payment_gateway: str, amount: float) -> dict:
+	customer_name = frappe.db.get_value(CUSTOMER, payable.customer, "customer_name") or payable.customer
 	return {
+		"amount": amount,
+		"currency": payable.currency,
+		"title": customer_name,
+		"description": _("Payment for {0} {1}").format(_(payable.document_type), payable.name),
 		"reference_doctype": payable.document_type,
 		"reference_docname": payable.name,
-		"payment_reference": payable.name,
 		"party_type": CUSTOMER,
 		"party": payable.customer,
-		"request_amount": amount,
-		"currency": payable.currency,
+		"payer_name": customer_name,
+		"payer_email": frappe.session.user,
+		"phone_number": primary_mobile(payable.customer),
 		"payment_gateway": payment_gateway,
-		"phone_number": phone,
-		"sender": phone,
+		"redirect_to": return_path(payable),
 	}
-
-
-def submitted_prompts(result) -> list[tuple[str, str]]:
-	items = result if isinstance(result, list | tuple) else [result]
-	return [
-		(item.doctype, item.name)
-		for item in items
-		if isinstance(item, Document) and item.name and item.meta.has_field(PROMPT_STATUS_FIELD)
-	]
-
-
-def prompt_rows(prompts: list[tuple[str, str]]) -> dict[tuple[str, str], dict]:
-	names_by_doctype: dict[str, list[str]] = {}
-	for doctype, name in prompts:
-		names_by_doctype.setdefault(doctype, []).append(name)
-
-	rows = {}
-	for doctype, names in names_by_doctype.items():
-		fields = ["name", PROMPT_STATUS_FIELD, PROMPT_AMOUNT_FIELD]
-		if frappe.get_meta(doctype).has_field(PROMPT_REASON_FIELD):
-			fields.append(PROMPT_REASON_FIELD)
-		for row in frappe.get_all(doctype, filters={"name": ("in", names)}, fields=fields):
-			rows[(doctype, row.name)] = row
-
-	return rows
-
-
-def prompt_states(prompts: list[tuple[str, str]]) -> list[dict]:
-	rows = prompt_rows(prompts)
-	return [prompt_state(rows.get(prompt)) for prompt in prompts]
-
-
-def prompt_state(row) -> dict:
-	status = row.get(PROMPT_STATUS_FIELD) if row else None
-	state = PAID if status in PAID_STATUSES else FAILED if status in FAILED_STATUSES else WAITING
-	return {
-		"state": state,
-		"amount": flt(row.get(PROMPT_AMOUNT_FIELD)) if row else 0,
-		"reason": row.get(PROMPT_REASON_FIELD) if row else None,
-	}
-
-
-def overall_state(states: list[dict]) -> str:
-	if not states:
-		return UNTRACKED
-	if any(state["state"] == FAILED for state in states):
-		return FAILED
-	if all(state["state"] == PAID for state in states):
-		return PAID
-	return WAITING
-
-
-def tracking_key(token: str) -> str:
-	return f"vuna_sourcing:payment_tracking:{cstr(token)[:TRACKING_TOKEN_LENGTH]}"
-
-
-def start_tracking(customer: str, prompts: list[tuple[str, str]]) -> str | None:
-	if not prompts:
-		return None
-
-	token = frappe.generate_hash(length=TRACKING_TOKEN_LENGTH)
-	frappe.cache.set_value(
-		tracking_key(token),
-		{"customer": customer, "prompts": prompts},
-		user=frappe.session.user,
-		expires_in_sec=TRACKING_SECONDS,
-	)
-	return token
-
-
-def log_rejected_prompts(payable: Payable, payment_gateway: str, states: list[dict]) -> None:
-	frappe.log_error(
-		title=f"Portal payments: {payment_gateway} rejected the prompt for {payable.document_type} {payable.name}",
-		message="\n".join(cstr(state["reason"]) for state in states if state["state"] == FAILED),
-	)
 
 
 def options_view(settings, payable: Payable) -> dict:
@@ -358,9 +277,9 @@ def options_view(settings, payable: Payable) -> dict:
 		"name": payable.name,
 		"currency": payable.currency,
 		"amount_due": payable.amount_due,
+		"amount_editable": amount_editable(payable),
 		"payable": not payable.reason,
 		"reason": payable.reason,
-		"phone_number": primary_mobile(payable.customer),
 		"gateways": offered_gateways(settings),
 	}
 
@@ -374,12 +293,11 @@ def get_payment_options(customer: str, document_type: str, name: str | None = No
 
 
 @frappe.whitelist(methods=["POST"])
-@rate_limit(limit=PROMPTS_PER_USER_PER_MINUTE, seconds=60, ip_based=False, user_based=True)
+@rate_limit(limit=LINKS_PER_USER_PER_MINUTE, seconds=60, ip_based=False, user_based=True)
 def request_payment(
 	customer: str,
 	document_type: str,
 	gateway: str,
-	phone_number: str,
 	name: str | None = None,
 	amount: float | None = None,
 ) -> ApiResponse[dict]:
@@ -390,87 +308,11 @@ def request_payment(
 		return ApiResponse.error(payable.reason)
 
 	payment_gateway = offered_gateway(settings, gateway)
-	phone = kenyan_mobile(phone_number)
-	if not phone:
-		frappe.throw(_("Enter a Kenyan mobile number, such as 0712 345 678."))
-
 	value = requested_amount(payable, amount)
-	controller = phone_prompt_controller(payment_gateway, payable.currency)
+	controller = payment_link_controller(payment_gateway, payable.currency)
+	url = getattr(controller, PAYMENT_URL_METHOD)(**payment_link_arguments(payable, payment_gateway, value))
+	if not url:
+		frappe.log_error(title=f"Portal payments: {payment_gateway} returned no payment link")
+		gateway_unavailable()
 
-	if not claim_prompt(payable):
-		return ApiResponse.error(
-			_("A payment prompt was sent for this a moment ago. Check your phone, or try again in a minute.")
-		)
-
-	try:
-		result = getattr(controller, PHONE_PROMPT_METHOD)(
-			**prompt_arguments(payable, payment_gateway, phone, value)
-		)
-	except Exception:
-		release_prompt(payable)
-		raise
-
-	prompts = submitted_prompts(result)
-	states = prompt_states(prompts)
-	sent = [prompt for prompt, state in zip(prompts, states, strict=True) if state["state"] != FAILED]
-	if prompts and not sent:
-		release_prompt(payable)
-		log_rejected_prompts(payable, payment_gateway, states)
-		return ApiResponse.error(
-			_(
-				"We could not send the payment prompt. Try again in a few minutes, or contact us if it keeps happening."
-			)
-		)
-
-	sent_amount = flt(sum(state["amount"] for state in states if state["state"] != FAILED)) or value
-	message = _("We sent a payment prompt to {0}. Enter your PIN on that phone to pay {1}.").format(
-		phone, fmt_money(sent_amount, currency=payable.currency)
-	)
-	if len(sent) < len(prompts):
-		log_rejected_prompts(payable, payment_gateway, states)
-		message = _(
-			"We could only send prompts for {0} of {1} to {2}. Enter your PIN for those, then pay the rest."
-		).format(
-			fmt_money(sent_amount, currency=payable.currency),
-			fmt_money(value, currency=payable.currency),
-			phone,
-		)
-
-	return ApiResponse.success(
-		message,
-		data={
-			"phone_number": phone,
-			"amount": sent_amount,
-			"currency": payable.currency,
-			"tracking": start_tracking(payable.customer, sent),
-		},
-	)
-
-
-@frappe.whitelist()
-@rate_limit(limit=STATUS_CHECKS_PER_USER_PER_MINUTE, seconds=60, ip_based=False, user_based=True)
-def get_payment_status(tracking: str) -> ApiResponse[dict]:
-	get_current_user()
-	ensure_enabled()
-	tracked = frappe.cache.get_value(tracking_key(tracking), user=frappe.session.user)
-	if not tracked:
-		return ApiResponse.error(
-			_("We lost track of this payment. Refresh the page to see whether it went through.")
-		)
-
-	paying_customer(tracked["customer"])
-	states = prompt_states(tracked["prompts"])
-	state = overall_state(states)
-	reason = next((row["reason"] for row in states if row["state"] == FAILED and row["reason"]), None)
-
-	message = None
-	if state == PAID:
-		message = _("Payment received. Thank you.")
-	elif state == FAILED:
-		message = (
-			_("The payment was not completed: {0}").format(reason)
-			if reason
-			else _("The payment was not completed.")
-		)
-
-	return ApiResponse.success(message, data={"state": state})
+	return ApiResponse.success(data={"url": url, "amount": value, "currency": payable.currency})

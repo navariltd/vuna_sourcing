@@ -71,9 +71,6 @@ const payable = computed(
 				:customer="customer"
 				document-type="Sales Invoice"
 				:name="invoice.name"
-				:amount="invoice.outstanding_amount"
-				:currency="invoice.currency"
-				@paid="load"
 			/>
 			<PrintButton
 				v-if="invoice"
