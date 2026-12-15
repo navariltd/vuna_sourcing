@@ -1,3 +1,3 @@
-__version__ = "16.6.0"
+__version__ = "16.7.0"
 
 APP_NAME = "vuna_sourcing"
